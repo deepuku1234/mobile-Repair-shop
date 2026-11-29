@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mobile Repair Shop</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<header>
+  <h1>Mobile Repair Shop</h1>
+  <div class="who">
+    <span id="who"></span>
+    <a href="/logout" style="color:#fff">Sign out</a>
+  </div>
+</header>
+<nav role="tablist" aria-label="Sections">
+  <button role="tab" data-tab="jobs" aria-selected="true">Repair jobs</button>
+  <button role="tab" data-tab="appointments" aria-selected="false">Appointments</button>
+  <button role="tab" data-tab="customers" aria-selected="false">Customers</button>
+  <button role="tab" data-tab="inventory" aria-selected="false">Inventory</button>
+  <button role="tab" data-tab="dashboard" aria-selected="false" data-roles="ADMIN">Dashboard</button>
+  <button role="tab" data-tab="users" aria-selected="false" data-roles="ADMIN">Users</button>
+</nav>
+<main>
+  <p id="msg" role="status" aria-live="polite"></p>
+
+  <!-- JOBS -->
+  <div id="tab-jobs">
+    <section class="card" aria-label="Repair form">
+      <h2 id="formTitle">New repair job</h2>
+      <form id="jobForm" class="grid">
+        <input type="hidden" id="id">
+        <label>Customer name <input id="customerName" required maxlength="100"></label>
+        <label>Phone <input id="phone" required maxlength="30"></label>
+        <label>Brand <input id="deviceBrand" required maxlength="50"></label>
+        <label>Model <input id="deviceModel" required maxlength="80"></label>
+        <label>IMEI / serial <input id="imei" maxlength="40"></label>
+        <label>Assigned technician <input id="assignedTo" list="staffList" maxlength="50"></label>
+        <datalist id="staffList"></datalist>
+        <label>Estimated cost <input id="estimatedCost" type="number" min="0" step="0.01" value="0"></label>
+        <label>Labor charge <input id="laborCharge" type="number" min="0" step="0.01" value="0"></label>
+        <label>Status <select id="status"></select></label>
+        <label class="wide">Issue <input id="issue" required maxlength="500"></label>
+        <div class="actions wide">
+          <button type="submit">Save</button>
+          <button type="button" class="secondary" id="cancelBtn" hidden>Cancel edit</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card" id="billing" aria-label="Billing" hidden>
+      <h2 id="billingTitle">Billing</h2>
+      <div id="billingBody"></div>
+      <button type="button" class="secondary small" id="closeBilling">Close</button>
+    </section>
+
+    <section class="card" aria-label="Repair jobs">
+      <h2>Repair jobs</h2>
+      <div class="stats" id="stats"></div>
+      <div class="filters">
+        <input id="q" type="search" placeholder="Search name, phone, model, IMEI" aria-label="Search jobs">
+        <select id="filterStatus" aria-label="Filter by status"></select>
+      </div>
+      <table>
+        <thead><tr><th>ID</th><th>Customer</th><th>Phone</th><th>Device</th><th>Issue</th><th>Technician</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <!-- APPOINTMENTS -->
+  <div id="tab-appointments" hidden>
+    <section class="card" aria-label="Appointments">
+      <h2>Appointments</h2>
+      <p>Customers book at <a href="/book.html" target="_blank" rel="noopener">/book.html</a>. Share that link with them.</p>
+      <div class="filters">
+        <label>Date <input id="apptDate" type="date"></label>
+        <button type="button" class="secondary small" id="apptUpcoming">Show all upcoming</button>
+      </div>
+      <table>
+        <thead><tr><th>#</th><th>Date</th><th>Time</th><th>Customer</th><th>Phone</th><th>Device</th><th>Issue</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody id="apptRows"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <!-- CUSTOMERS -->
+  <div id="tab-customers" hidden>
+    <section class="card" aria-label="Customers">
+      <h2>Customers</h2>
+      <div class="filters"><input id="cq" type="search" placeholder="Search name, phone, email" aria-label="Search customers"></div>
+      <table>
+        <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Jobs</th><th>Actions</th></tr></thead>
+        <tbody id="customerRows"></tbody>
+      </table>
+    </section>
+    <section class="card" id="history" aria-label="Customer history" hidden>
+      <h2 id="historyTitle">History</h2>
+      <table>
+        <thead><tr><th>ID</th><th>Device</th><th>Issue</th><th>Status</th><th>Date</th></tr></thead>
+        <tbody id="historyRows"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <!-- INVENTORY -->
+  <div id="tab-inventory" hidden>
+    <section class="card" aria-label="Part form" data-roles="ADMIN,TECHNICIAN">
+      <h2 id="partFormTitle">Add part</h2>
+      <form id="partForm" class="grid">
+        <input type="hidden" id="partId">
+        <label>Name <input id="partName" required maxlength="100"></label>
+        <label>SKU <input id="partSku" required maxlength="50"></label>
+        <label>Quantity <input id="partQty" type="number" min="0" step="1" value="0" required></label>
+        <label>Low-stock level <input id="partMin" type="number" min="0" step="1" value="0" required></label>
+        <label>Unit price <input id="partPrice" type="number" min="0" step="0.01" value="0" required></label>
+        <div class="actions">
+          <button type="submit">Save part</button>
+          <button type="button" class="secondary" id="partCancel" hidden>Cancel</button>
+        </div>
+      </form>
+    </section>
+    <section class="card" aria-label="Inventory">
+      <h2>Parts inventory</h2>
+      <table>
+        <thead><tr><th>Name</th><th>SKU</th><th class="num">In stock</th><th class="num">Low at</th><th class="num">Price</th><th>Actions</th></tr></thead>
+        <tbody id="partRows"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="tab-dashboard" hidden>
+    <section class="card" aria-label="Dashboard">
+      <h2>Dashboard</h2>
+      <div class="cards" id="metrics"></div>
+      <h3>Jobs by status</h3>
+      <div class="stats" id="dashStatus"></div>
+      <h3>Top device brands</h3>
+      <div class="stats" id="dashBrands"></div>
+      <h3>Low stock</h3>
+      <div id="dashLow"></div>
+    </section>
+  </div>
+
+  <!-- USERS -->
+  <div id="tab-users" hidden>
+    <section class="card" aria-label="Add user">
+      <h2>Add user</h2>
+      <form id="userForm" class="grid">
+        <label>Username <input id="newUser" required minlength="3" maxlength="50" autocomplete="off"></label>
+        <label>Password (8+ characters) <input id="newPass" type="password" required minlength="8" maxlength="72" autocomplete="new-password"></label>
+        <label>Role <select id="newRole">
+          <option>TECHNICIAN</option><option>FRONTDESK</option><option>ADMIN</option></select></label>
+        <div class="actions"><button type="submit">Create user</button></div>
+      </form>
+    </section>
+    <section class="card" aria-label="Users">
+      <h2>Users</h2>
+      <table>
+        <thead><tr><th>Username</th><th>Role</th><th>Actions</th></tr></thead>
+        <tbody id="userRows"></tbody>
+      </table>
+    </section>
+  </div>
+</main>
+<script src="/js/app.js"></script>
+</body>
+</html>

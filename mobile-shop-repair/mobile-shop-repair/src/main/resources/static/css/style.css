@@ -1,0 +1,57 @@
+:root { --primary: #1f3a5f; --danger: #b3261e; --ok: #1b6e2e; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { font-family: system-ui, sans-serif; margin: 0; background: #f4f6f8; color: #222; }
+header { background: var(--primary); color: #fff; padding: .75rem 1.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; }
+header h1 { margin: 0; font-size: 1.3rem; }
+header .who { display: flex; gap: .75rem; align-items: center; font-size: .9rem; }
+nav { background: #fff; border-bottom: 1px solid #ddd; display: flex; gap: .25rem; padding: 0 1rem; flex-wrap: wrap; }
+nav button { background: none; color: #333; border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: .8rem 1rem; }
+nav button[aria-selected="true"] { border-bottom-color: var(--primary); font-weight: 700; }
+main { max-width: 1200px; margin: 1.5rem auto; padding: 0 1rem; }
+section.card { background: #fff; border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 1.25rem; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+h2 { margin-top: 0; font-size: 1.1rem; }
+h3 { font-size: 1rem; margin: 1rem 0 .5rem; }
+form.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .75rem; }
+form.inline { display: flex; gap: .5rem; flex-wrap: wrap; align-items: end; margin: .5rem 0; }
+.stack { display: flex; flex-direction: column; gap: .75rem; }
+label { display: flex; flex-direction: column; font-size: .85rem; gap: .25rem; }
+input, select, button { padding: .5rem; font-size: .95rem; border: 1px solid #bbb; border-radius: 4px; font-family: inherit; }
+button { background: var(--primary); color: #fff; border: 0; cursor: pointer; }
+button.secondary { background: #666; }
+button.danger { background: var(--danger); }
+button.small { padding: .3rem .6rem; font-size: .8rem; }
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 3px solid #f5a623; }
+.wide { grid-column: 1 / -1; }
+.actions { display: flex; gap: .5rem; align-items: end; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .75rem; }
+.metric { background: #e8eef5; border-radius: 8px; padding: .9rem; }
+.metric .v { font-size: 1.5rem; font-weight: 700; }
+.metric .l { font-size: .8rem; color: #555; }
+.stats { display: flex; flex-wrap: wrap; gap: .5rem; }
+.stat { background: #e8eef5; padding: .4rem .8rem; border-radius: 16px; font-size: .85rem; }
+.filters { display: flex; gap: .5rem; margin-bottom: .75rem; flex-wrap: wrap; }
+table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+th, td { text-align: left; padding: .5rem; border-bottom: 1px solid #e3e3e3; vertical-align: middle; }
+.row-actions { display: flex; gap: .35rem; flex-wrap: wrap; }
+.num { text-align: right; }
+.low { background: #fff4e5; }
+#msg { min-height: 1.2rem; font-weight: 600; }
+.err { color: var(--danger); font-weight: 600; }
+.ok { color: var(--ok); font-weight: 600; }
+.login-page { display: grid; place-items: center; min-height: 100vh; }
+.login-card { background: #fff; padding: 2rem; border-radius: 8px; width: min(360px, 92vw); box-shadow: 0 2px 8px rgba(0,0,0,.15); margin: 0; }
+.login-card h1 { font-size: 1.3rem; margin-top: 0; color: var(--primary); }
+@media (max-width: 700px) { table { display: block; overflow-x: auto; } }
+@media print { header, nav, .no-print { display: none !important; } body { background: #fff; } }
+
+/* Appointment slots */
+fieldset.slots { border: 1px solid #ccc; border-radius: 6px; padding: .75rem; }
+fieldset.slots legend { font-size: .85rem; padding: 0 .4rem; }
+.slot-grid { display: flex; flex-wrap: wrap; gap: .5rem; }
+.slot { flex-direction: row; }
+.slot input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.slot span { display: inline-block; padding: .5rem .9rem; border: 1px solid var(--primary); border-radius: 4px; cursor: pointer; background: #fff; color: var(--primary); }
+.slot input:checked + span { background: var(--primary); color: #fff; }
+.slot input:focus-visible + span { outline: 3px solid #f5a623; }
+.slot.taken span { border-color: #ccc; color: #999; background: #f0f0f0; text-decoration: line-through; cursor: not-allowed; }

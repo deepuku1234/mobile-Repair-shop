@@ -1,0 +1,210 @@
+package com.example.mobile_shop_repair.service;
+
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Set;
+
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.example.mobile_shop_repair.config.BookingProperties;
+import com.example.mobile_shop_repair.config.WhatsAppProperties;
+import com.example.mobile_shop_repair.dto.BookingRequest;
+import com.example.mobile_shop_repair.exception.BadRequestException;
+import com.example.mobile_shop_repair.exception.ConflictException;
+import com.example.mobile_shop_repair.exception.NotFoundException;
+import com.example.mobile_shop_repair.exception.TooManyRequestsException;
+import com.example.mobile_shop_repair.model.Appointment;
+import com.example.mobile_shop_repair.model.BookingInfo;
+import com.example.mobile_shop_repair.model.RepairJob;
+import com.example.mobile_shop_repair.model.SlotInfo;
+import com.example.mobile_shop_repair.repository.AppointmentRepository;
+import com.example.mobile_shop_repair.util.Validation;
+
+@Service
+public class AppointmentService {
+
+	public static final Set<String> STATUSES = Set.of("BOOKED", "ARRIVED", "CANCELLED", "NO_SHOW");
+
+	private static final int MAX_BOOKINGS_PER_IP_PER_HOUR = 10;
+
+	private final AppointmentRepository appointments;
+	private final RepairJobService jobs;
+	private final BookingProperties props;
+	private final RateLimiter rateLimiter;
+	private final WhatsAppProperties whatsApp;
+
+	public AppointmentService(AppointmentRepository appointments, RepairJobService jobs,
+			BookingProperties props, RateLimiter rateLimiter, WhatsAppProperties whatsApp) {
+		this.appointments = appointments;
+		this.jobs = jobs;
+		this.props = props;
+		this.rateLimiter = rateLimiter;
+		this.whatsApp = whatsApp;
+	}
+
+	/* ---------- public (customer) side ---------- */
+
+	public BookingInfo info() {
+		LocalDate today = LocalDate.now();
+		List<String> days = props.days().stream().sorted().map(Enum::name).toList();
+		return new BookingInfo(props.open(), props.close(), props.slotMinutes(), days,
+				today, today.plusDays(props.maxDaysAhead()), whatsApp.ready());
+	}
+
+	public List<SlotInfo> slots(LocalDate date) {
+		validateDate(date);
+		List<LocalTime> booked = appointments.findBookedTimes(date);
+		LocalDate today = LocalDate.now();
+		LocalTime now = LocalTime.now();
+		List<SlotInfo> out = new ArrayList<>();
+		for (LocalTime t : allSlotTimes()) {
+			boolean past = date.equals(today) && !t.isAfter(now);
+			out.add(new SlotInfo(t, !past && !booked.contains(t)));
+		}
+		return out;
+	}
+
+	@Transactional
+	public Appointment book(BookingRequest r, String clientKey) {
+		if (r == null) {
+			throw new BadRequestException("Request body is required");
+		}
+		if (!rateLimiter.tryAcquire("book:" + clientKey, MAX_BOOKINGS_PER_IP_PER_HOUR, Duration.ofHours(1))) {
+			throw new TooManyRequestsException("Too many booking attempts. Please try again later.");
+		}
+		String name = Validation.required(r.customerName(), "name", 100);
+		String phone = Validation.required(r.phone(), "phone", 30);
+		String phoneKey = phoneKey(phone);
+		String brand = Validation.required(r.deviceBrand(), "device brand", 50);
+		String model = Validation.required(r.deviceModel(), "device model", 80);
+		String issue = Validation.required(r.issue(), "issue", 500);
+		if (r.date() == null || r.time() == null) {
+			throw new BadRequestException("date and time are required");
+		}
+		validateDate(r.date());
+
+		LocalTime time = r.time().withSecond(0).withNano(0);
+		SlotInfo slot = slots(r.date()).stream().filter(s -> s.time().equals(time)).findFirst()
+				.orElseThrow(() -> new BadRequestException("That is not a valid time slot"));
+		if (!slot.available()) {
+			throw new ConflictException("Sorry, that time slot is no longer available. Please pick another.");
+		}
+		if (appointments.countActiveByPhone(phoneKey, LocalDate.now()) >= props.maxActivePerPhone()) {
+			throw new BadRequestException("This phone number already has the maximum of "
+					+ props.maxActivePerPhone() + " upcoming bookings");
+		}
+		long id;
+		try {
+			id = appointments.insert(new Appointment(null, name, phone, brand, model, issue,
+					r.date(), time, "BOOKED", null, null), phoneKey);
+		}
+		catch (DuplicateKeyException e) {
+			throw new ConflictException("Sorry, that time slot was just taken. Please pick another.");
+		}
+		return get(id);
+	}
+
+	/** Customer cancellation: requires the booking reference and the phone number used to book. */
+	public Appointment cancelByCustomer(Long id, String phone, String clientKey) {
+		if (!rateLimiter.tryAcquire("cancel:" + clientKey, MAX_BOOKINGS_PER_IP_PER_HOUR, Duration.ofHours(1))) {
+			throw new TooManyRequestsException("Too many attempts. Please try again later.");
+		}
+		if (id == null || phone == null || phone.isBlank()) {
+			throw new BadRequestException("Booking reference and phone number are required");
+		}
+		Appointment a = appointments.findById(id)
+				.filter(x -> phoneKey(x.phone()).equals(phoneKey(phone)))
+				.orElseThrow(() -> new NotFoundException("No booking found for that reference and phone number"));
+		if (!"BOOKED".equals(a.status())) {
+			throw new BadRequestException("This booking can no longer be cancelled");
+		}
+		appointments.updateStatus(id, "CANCELLED");
+		return get(id);
+	}
+
+	/* ---------- staff side ---------- */
+
+	/** Appointments on a given date, or all upcoming ones when date is null. */
+	public List<Appointment> list(LocalDate date) {
+		return date == null ? appointments.findFrom(LocalDate.now()) : appointments.findOn(date);
+	}
+
+	public Appointment get(long id) {
+		return appointments.findById(id).orElseThrow(() -> new NotFoundException("Appointment", id));
+	}
+
+	public Appointment updateStatus(long id, String status) {
+		String s = status == null ? "" : status.trim().toUpperCase();
+		if (!STATUSES.contains(s)) {
+			throw new BadRequestException("status must be one of " + STATUSES);
+		}
+		if (appointments.updateStatus(id, s) == 0) {
+			throw new NotFoundException("Appointment", id);
+		}
+		return get(id);
+	}
+
+	/** Customer has arrived: create a repair job from the booking and mark it ARRIVED. */
+	@Transactional
+	public RepairJob convertToJob(long id) {
+		Appointment a = get(id);
+		if (a.repairJobId() != null) {
+			throw new BadRequestException("A repair job was already created for this appointment");
+		}
+		if ("CANCELLED".equals(a.status()) || "NO_SHOW".equals(a.status())) {
+			throw new BadRequestException("A " + a.status() + " appointment cannot be converted");
+		}
+		RepairJob job = jobs.create(new RepairJob(null, null, a.customerName(), a.phone(),
+				a.deviceBrand(), a.deviceModel(), null, a.issue(), "RECEIVED", null,
+				BigDecimal.ZERO, BigDecimal.ZERO, null));
+		appointments.markArrived(id, job.id());
+		return job;
+	}
+
+	/* ---------- helpers ---------- */
+
+	private void validateDate(LocalDate date) {
+		if (date == null) {
+			throw new BadRequestException("date is required");
+		}
+		LocalDate today = LocalDate.now();
+		if (date.isBefore(today)) {
+			throw new BadRequestException("That date has already passed");
+		}
+		if (date.isAfter(today.plusDays(props.maxDaysAhead()))) {
+			throw new BadRequestException("Bookings open up to " + props.maxDaysAhead() + " days ahead");
+		}
+		if (!props.days().contains(date.getDayOfWeek())) {
+			throw new BadRequestException("The shop is closed on " + date.getDayOfWeek());
+		}
+	}
+
+	private List<LocalTime> allSlotTimes() {
+		int step = Math.max(5, props.slotMinutes());
+		int open = props.openTime().getHour() * 60 + props.openTime().getMinute();
+		int close = props.closeTime().getHour() * 60 + props.closeTime().getMinute();
+		List<LocalTime> times = new ArrayList<>();
+		for (int m = open; m + step <= close; m += step) {
+			times.add(LocalTime.of(m / 60, m % 60));
+		}
+		times.sort(Comparator.naturalOrder());
+		return times;
+	}
+
+	/** Normalised phone number used to match bookings: digits only, ignoring a country code. */
+	private String phoneKey(String phone) {
+		String digits = phone == null ? "" : phone.replaceAll("\\D", "");
+		if (digits.length() < 7 || digits.length() > 15 || !phone.matches("[0-9+()\\-\\s]{7,30}")) {
+			throw new BadRequestException("Please enter a valid phone number");
+		}
+		// Compare on the last 10 digits so "+91 98000 11111" and "98000 11111" are the same number.
+		return digits.length() > 10 ? digits.substring(digits.length() - 10) : digits;
+	}
+}
