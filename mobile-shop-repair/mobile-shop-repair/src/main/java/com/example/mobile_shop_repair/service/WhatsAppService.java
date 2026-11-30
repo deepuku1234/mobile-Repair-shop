@@ -1,8 +1,10 @@
 package com.example.mobile_shop_repair.service;
 
+import java.math.BigDecimal;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -18,6 +20,8 @@ import org.springframework.web.client.RestClient;
 
 import com.example.mobile_shop_repair.config.WhatsAppProperties;
 import com.example.mobile_shop_repair.model.Appointment;
+import com.example.mobile_shop_repair.model.BuyEnquiry;
+import com.example.mobile_shop_repair.model.SellRequest;
 
 import jakarta.annotation.PreDestroy;
 
@@ -53,24 +57,103 @@ public class WhatsAppService {
 		return props.ready();
 	}
 
-	/** Template/campaign parameters: 1 name, 2 date, 3 time, 4 booking number. */
+	/** Sends the values listed in app.whatsapp.confirmation-params, in that order. */
 	public void sendAppointmentConfirmed(Appointment a) {
-		send(a.phone(), a.customerName(), props.confirmationTemplate(), List.of(
-				a.customerName(),
-				a.appointmentDate().format(DATE_FORMAT),
-				a.slotTime().format(TIME_FORMAT),
-				String.valueOf(a.id())));
+		try {
+			send(a.phone(), a.customerName(), props.confirmationTemplate(), values(a, props.confirmationParams()));
+		}
+		catch (RuntimeException e) {
+			log.warn("WhatsApp confirmation not sent: {}", e.getMessage());
+		}
 	}
 
-	/** Template/campaign parameters: 1 name, 2 date, 3 time. */
+	/** Sends the values listed in app.whatsapp.cancellation-params. Does nothing if no template is set. */
 	public void sendAppointmentCancelled(Appointment a) {
-		send(a.phone(), a.customerName(), props.cancellationTemplate(), List.of(
-				a.customerName(),
-				a.appointmentDate().format(DATE_FORMAT),
-				a.slotTime().format(TIME_FORMAT)));
+		try {
+			send(a.phone(), a.customerName(), props.cancellationTemplate(), values(a, props.cancellationParams()));
+		}
+		catch (RuntimeException e) {
+			log.warn("WhatsApp cancellation not sent: {}", e.getMessage());
+		}
+	}
+
+	private List<String> values(Appointment a, List<String> names) {
+		return names.stream().map(String::trim).filter(n -> !n.isEmpty()).map(n -> switch (n.toLowerCase(Locale.ROOT)) {
+			case "name" -> a.customerName();
+			case "date" -> a.appointmentDate().format(DATE_FORMAT);
+			case "time" -> a.slotTime().format(TIME_FORMAT);
+			case "id" -> String.valueOf(a.id());
+			case "device" -> a.deviceBrand() + " " + a.deviceModel();
+			case "issue" -> a.issue();
+			default -> throw new IllegalArgumentException("Unknown WhatsApp parameter '" + n
+					+ "'. Use name, date, time, id, device or issue");
+		}).toList();
+	}
+
+	/* ---------- second-hand phone marketplace ---------- */
+
+	/** Tells the shop a customer wants to buy a listed phone. Does nothing unless the alert is configured. */
+	public void sendStaffEnquiryAlert(BuyEnquiry e) {
+		staffAlert("Phone enquiry #" + e.id() + ": " + e.phoneTitle() + ". From " + e.name() + ", " + e.phone()
+				+ (e.message() == null ? "" : ". Message: " + e.message()));
+	}
+
+	/** Tells the shop a customer wants to sell a phone. Does nothing unless the alert is configured. */
+	public void sendStaffSellRequestAlert(SellRequest r) {
+		staffAlert("Sell request #" + r.id() + ": " + r.brand() + " " + r.model() + ", asking "
+				+ plain(r.askingPrice()) + ". From " + r.name() + ", " + r.phone());
+	}
+
+	/** Tells the customer the shop made (or changed) an offer. Does nothing if no offer template is set. */
+	public void sendOfferMade(SellRequest r) {
+		try {
+			send(r.phone(), r.name(), props.offerTemplate(), offerValues(r, props.offerParams()),
+					"Sell phone offer");
+		}
+		catch (RuntimeException e) {
+			log.warn("WhatsApp offer message not sent: {}", e.getMessage());
+		}
+	}
+
+	private void staffAlert(String summary) {
+		if (props.staffPhone().isBlank()) {
+			return;
+		}
+		try {
+			// WhatsApp template variables cannot contain line breaks or long runs of spaces.
+			String oneLine = summary.replaceAll("\\s+", " ").trim();
+			send(props.staffPhone(), "Shop", props.staffAlertTemplate(), List.of(oneLine), "Marketplace alert");
+		}
+		catch (RuntimeException e) {
+			log.warn("WhatsApp staff alert not sent: {}", e.getMessage());
+		}
+	}
+
+	private List<String> offerValues(SellRequest r, List<String> names) {
+		return names.stream().map(String::trim).filter(n -> !n.isEmpty()).map(n -> switch (n.toLowerCase(Locale.ROOT)) {
+			case "name" -> r.name();
+			case "device" -> r.brand() + " " + r.model();
+			case "offer" -> plain(r.offerPrice());
+			case "asking" -> plain(r.askingPrice());
+			case "id" -> String.valueOf(r.id());
+			default -> throw new IllegalArgumentException("Unknown WhatsApp parameter '" + n
+					+ "'. Use name, device, offer, asking or id");
+		}).toList();
+	}
+
+	private static String plain(BigDecimal amount) {
+		return amount == null ? "" : amount.stripTrailingZeros().toPlainString();
 	}
 
 	private void send(String phone, String userName, String template, List<String> params) {
+		send(phone, userName, template, params, "Appointment booking");
+	}
+
+	private void send(String phone, String userName, String template, List<String> params, String source) {
+		if (template == null || template.isBlank()) {
+			log.debug("WhatsApp: no template/campaign configured for this message; skipping");
+			return;
+		}
 		String to = toInternational(phone);
 		if (to == null) {
 			log.warn("WhatsApp: skipping message, phone number is not usable");
@@ -83,7 +166,7 @@ public class WhatsAppService {
 		executor.execute(() -> {
 			try {
 				if (props.isAisensy()) {
-					sendViaAisensy(to, userName, template, params);
+					sendViaAisensy(to, userName, template, params, source);
 				}
 				else {
 					sendViaMeta(to, template, params);
@@ -97,17 +180,20 @@ public class WhatsAppService {
 		});
 	}
 
-	private void sendViaAisensy(String to, String userName, String campaign, List<String> params) {
+	private void sendViaAisensy(String to, String userName, String campaign, List<String> params, String source) {
+		Map<String, Object> body = new LinkedHashMap<>();
+		body.put("apiKey", props.apiKey());
+		body.put("campaignName", campaign);
+		body.put("destination", "+" + to);
+		body.put("userName", userName);
+		body.put("source", source);
+		if (!params.isEmpty()) {
+			body.put("templateParams", params);
+		}
 		client.post()
 				.uri(AISENSY_PATH)
 				.contentType(MediaType.APPLICATION_JSON)
-				.body(Map.of(
-						"apiKey", props.apiKey(),
-						"campaignName", campaign,
-						"destination", "+" + to,
-						"userName", userName,
-						"source", "Appointment booking",
-						"templateParams", params))
+				.body(body)
 				.retrieve()
 				.toBodilessEntity();
 	}
@@ -115,6 +201,12 @@ public class WhatsAppService {
 	private void sendViaMeta(String to, String template, List<String> params) {
 		List<Map<String, String>> parameters = params.stream()
 				.map(p -> Map.of("type", "text", "text", p)).toList();
+		Map<String, Object> templateBody = new LinkedHashMap<>();
+		templateBody.put("name", template);
+		templateBody.put("language", Map.of("code", props.languageCode()));
+		if (!parameters.isEmpty()) {
+			templateBody.put("components", List.of(Map.of("type", "body", "parameters", parameters)));
+		}
 		client.post()
 				.uri("/{version}/{id}/messages", props.apiVersion(), props.phoneNumberId())
 				.header("Authorization", "Bearer " + props.accessToken())
@@ -123,10 +215,7 @@ public class WhatsAppService {
 						"messaging_product", "whatsapp",
 						"to", to,
 						"type", "template",
-						"template", Map.of(
-								"name", template,
-								"language", Map.of("code", props.languageCode()),
-								"components", List.of(Map.of("type", "body", "parameters", parameters)))))
+						"template", templateBody))
 				.retrieve()
 				.toBodilessEntity();
 	}

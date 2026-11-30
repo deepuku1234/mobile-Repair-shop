@@ -8,6 +8,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 /** Converts exceptions into a consistent {"error": "..."} JSON body. */
 @RestControllerAdvice
@@ -36,6 +39,21 @@ public class ApiErrorHandler {
 	@ExceptionHandler(DataIntegrityViolationException.class)
 	public ResponseEntity<Map<String, String>> conflict(DataIntegrityViolationException e) {
 		return error(HttpStatus.CONFLICT, "Value already exists or the record is in use");
+	}
+
+	@ExceptionHandler(MaxUploadSizeExceededException.class)
+	public ResponseEntity<Map<String, String>> tooLarge(MaxUploadSizeExceededException e) {
+		return error(HttpStatus.CONTENT_TOO_LARGE, "Photo is too large. The limit is 2 MB");
+	}
+
+	@ExceptionHandler(MultipartException.class)
+	public ResponseEntity<Map<String, String>> notMultipart(MultipartException e) {
+		return error(HttpStatus.BAD_REQUEST, "Choose a photo to upload");
+	}
+
+	@ExceptionHandler(MissingServletRequestPartException.class)
+	public ResponseEntity<Map<String, String>> missingPart(MissingServletRequestPartException e) {
+		return error(HttpStatus.BAD_REQUEST, "Choose a photo to upload");
 	}
 
 	@ExceptionHandler(HttpMessageNotReadableException.class)

@@ -1,5 +1,7 @@
 package com.example.mobile_shop_repair.config;
 
+import java.util.List;
+
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
@@ -21,7 +23,25 @@ public record WhatsAppProperties(
 		@DefaultValue("en") String languageCode,
 		/** AiSensy: API campaign name. Meta: approved template name. */
 		@DefaultValue("appointment_confirmation") String confirmationTemplate,
-		@DefaultValue("appointment_cancelled") String cancellationTemplate) {
+		/** Leave blank to send no cancellation message. */
+		@DefaultValue("appointment_cancelled") String cancellationTemplate,
+		/**
+		 * Values sent for {{1}}, {{2}}... of the confirmation template, in order.
+		 * Allowed: name, date, time, id, device, issue. Empty list for a template with no variables.
+		 */
+		@DefaultValue({ "name", "date", "time", "id" }) List<String> confirmationParams,
+		@DefaultValue({ "name", "date", "time" }) List<String> cancellationParams,
+		/**
+		 * Second-hand phone marketplace. Staff alert: WhatsApp number of the shop that should hear about
+		 * new enquiries and sell requests, and the template with one variable {{1}} holding a short summary.
+		 * Leave either blank to turn the alert off.
+		 */
+		@DefaultValue("") String staffPhone,
+		@DefaultValue("") String staffAlertTemplate,
+		/** Sent to a customer when the shop makes or changes an offer on their phone. Blank = off. */
+		@DefaultValue("") String offerTemplate,
+		/** Allowed: name, device, offer, asking, id. */
+		@DefaultValue({ "name", "device", "offer", "id" }) List<String> offerParams) {
 
 	public boolean isAisensy() {
 		return "aisensy".equalsIgnoreCase(provider);

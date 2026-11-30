@@ -29,6 +29,29 @@ public final class Validation {
 		return trimmed;
 	}
 
+	/** Requires a price greater than zero (and at most 99,999,999.99, the column limit). */
+	public static BigDecimal positiveMoney(BigDecimal value, String field) {
+		if (value == null || value.signum() <= 0) {
+			throw new BadRequestException(field + " must be greater than zero");
+		}
+		if (value.compareTo(new BigDecimal("99999999.99")) > 0) {
+			throw new BadRequestException(field + " is too large");
+		}
+		return value;
+	}
+
+	/**
+	 * Normalised phone number used to match records: digits only, last 10 digits so that
+	 * "+91 98000 11111" and "98000 11111" are the same number.
+	 */
+	public static String phoneKey(String phone) {
+		String digits = phone == null ? "" : phone.replaceAll("\\D", "");
+		if (digits.length() < 7 || digits.length() > 15 || !phone.matches("[0-9+()\\-\\s]{7,30}")) {
+			throw new BadRequestException("Please enter a valid phone number");
+		}
+		return digits.length() > 10 ? digits.substring(digits.length() - 10) : digits;
+	}
+
 	/** Treats null as zero and rejects negative amounts. */
 	public static BigDecimal money(BigDecimal value, String field) {
 		if (value == null) {
