@@ -4,9 +4,10 @@ services:
   - type: web
     name: mobile-shop-repair
     runtime: docker
-    # Backend only: the Dockerfile lives in the Spring Boot project folder.
-    dockerfilePath: ./mobile-shop-repair/mobile-shop-repair/Dockerfile
-    dockerContext: ./mobile-shop-repair/mobile-shop-repair
+    # Website + API in one service: the root Dockerfile builds the React UI (hello-world) and
+    # bundles it into the Spring Boot JAR. The context is the repository root so Docker sees both.
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
     plan: free
     healthCheckPath: /api/public/ping
     envVars:
@@ -22,6 +23,16 @@ services:
         sync: false
       - key: COOKIE_SECURE
         value: "true"
+      # Shop details for the website (home page, Call and WhatsApp buttons). A blank phone or
+      # WhatsApp number hides that button. Asked for in the Render dashboard.
+      - key: SHOP_NAME
+        sync: false
+      - key: SHOP_PHONE
+        sync: false
+      - key: SHOP_WHATSAPP
+        sync: false
+      - key: SHOP_ADDRESS
+        sync: false
       # WhatsApp (AiSensy). application-local.properties is not deployed, so set these here.
       - key: APP_WHATSAPP_ENABLED
         value: "true"

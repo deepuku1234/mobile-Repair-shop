@@ -1,0 +1,10 @@
+# Files Docker must not copy into the image (smaller, faster builds, and no local secrets).
+.git
+**/node_modules
+**/dist
+**/target
+**/.mvn
+**/*.zip
+# Local-only settings and secrets
+**/application-local.properties
+**/.env*

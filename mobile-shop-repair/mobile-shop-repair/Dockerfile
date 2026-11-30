@@ -1,4 +1,5 @@
-# Backend only (Spring Boot API). The React UI is deployed separately.
+# API ONLY (Spring Boot, no website). Render now uses the Dockerfile at the repository root,
+# which also builds and includes the React UI. Keep this one for an API-only image.
 # Build context is this folder (the one containing pom.xml).
 
 # ---- build ----
