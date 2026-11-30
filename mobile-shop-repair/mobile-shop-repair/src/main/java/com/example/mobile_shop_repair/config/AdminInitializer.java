@@ -8,6 +8,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Component;
 
 import com.example.mobile_shop_repair.service.UserService;
@@ -28,6 +29,16 @@ public class AdminInitializer implements ApplicationRunner {
 
 	@Override
 	public void run(ApplicationArguments args) {
+		try {
+			createAdminIfNeeded();
+		}
+		catch (DataAccessException e) {
+			// Lets the app start without a database (profile "nodb"); only /api/public/ping and /health work then.
+			log.warn("Database not reachable at startup; admin user not checked: {}", e.getMostSpecificCause().getMessage());
+		}
+	}
+
+	private void createAdminIfNeeded() {
 		if (users.hasUsers()) {
 			return;
 		}

@@ -1,0 +1,35 @@
+# Render Blueprint. In Render: New > Blueprint > pick this repository.
+# Secret values (sync: false) are asked for in the Render dashboard; they are never stored in git.
+services:
+  - type: web
+    name: mobile-shop-repair
+    runtime: docker
+    # Backend only: the Dockerfile lives in the Spring Boot project folder.
+    dockerfilePath: ./mobile-shop-repair/mobile-shop-repair/Dockerfile
+    dockerContext: ./mobile-shop-repair/mobile-shop-repair
+    plan: free
+    healthCheckPath: /api/public/ping
+    envVars:
+      # Neon: jdbc:postgresql://<host>/MobileRepair?sslmode=require&channelBinding=require
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      # Password for the first "admin" login, used only while the user table is empty.
+      - key: APP_ADMIN_PASSWORD
+        sync: false
+      - key: COOKIE_SECURE
+        value: "true"
+      # WhatsApp (AiSensy). application-local.properties is not deployed, so set these here.
+      - key: APP_WHATSAPP_ENABLED
+        value: "true"
+      - key: AISENSY_API_KEY
+        sync: false
+      - key: APP_WHATSAPP_CONFIRMATION_TEMPLATE
+        value: MobileRepairNotification
+      - key: APP_WHATSAPP_CONFIRMATION_PARAMS
+        value: ""
+      - key: APP_WHATSAPP_CANCELLATION_TEMPLATE
+        value: ""

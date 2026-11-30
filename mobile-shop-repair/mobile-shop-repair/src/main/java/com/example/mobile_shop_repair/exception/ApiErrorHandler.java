@@ -2,6 +2,7 @@ package com.example.mobile_shop_repair.exception;
 
 import java.util.Map;
 
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -39,6 +40,11 @@ public class ApiErrorHandler {
 	@ExceptionHandler(DataIntegrityViolationException.class)
 	public ResponseEntity<Map<String, String>> conflict(DataIntegrityViolationException e) {
 		return error(HttpStatus.CONFLICT, "Value already exists or the record is in use");
+	}
+
+	@ExceptionHandler(DataAccessResourceFailureException.class)
+	public ResponseEntity<Map<String, String>> databaseDown(DataAccessResourceFailureException e) {
+		return error(HttpStatus.SERVICE_UNAVAILABLE, "The database is not available right now. Please try again shortly.");
 	}
 
 	@ExceptionHandler(MaxUploadSizeExceededException.class)
