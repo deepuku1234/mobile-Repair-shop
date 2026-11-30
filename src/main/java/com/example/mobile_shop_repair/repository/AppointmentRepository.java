@@ -1,0 +1,80 @@
+package com.example.mobile_shop_repair.repository;
+
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
+import org.springframework.stereotype.Repository;
+
+import com.example.mobile_shop_repair.model.Appointment;
+
+@Repository
+public class AppointmentRepository {
+
+	private static final String SELECT = """
+			SELECT id, customer_name, phone, device_brand, device_model, issue,
+			       appointment_date, slot_time, status, repair_job_id, created_at
+			FROM appointment
+			""";
+
+	private final JdbcClient jdbc;
+
+	public AppointmentRepository(JdbcClient jdbc) {
+		this.jdbc = jdbc;
+	}
+
+	public List<Appointment> findOn(LocalDate date) {
+		return jdbc.sql(SELECT + " WHERE appointment_date = :d ORDER BY slot_time")
+				.param("d", date).query(Appointment.class).list();
+	}
+
+	public List<Appointment> findFrom(LocalDate from) {
+		return jdbc.sql(SELECT + " WHERE appointment_date >= :d ORDER BY appointment_date, slot_time")
+				.param("d", from).query(Appointment.class).list();
+	}
+
+	public Optional<Appointment> findById(long id) {
+		return jdbc.sql(SELECT + " WHERE id = :id").param("id", id)
+				.query(Appointment.class).optional();
+	}
+
+	public List<LocalTime> findBookedTimes(LocalDate date) {
+		return jdbc.sql("SELECT slot_time FROM appointment WHERE appointment_date = :d AND status = 'BOOKED'")
+				.param("d", date).query(LocalTime.class).list();
+	}
+
+	public long countActiveByPhone(String phoneKey, LocalDate from) {
+		return jdbc.sql("""
+				SELECT COUNT(*) FROM appointment
+				WHERE phone_key = :k AND status = 'BOOKED' AND appointment_date >= :d
+				""").param("k", phoneKey).param("d", from).query(Long.class).single();
+	}
+
+	public long insert(Appointment a, String phoneKey) {
+		KeyHolder keys = new GeneratedKeyHolder();
+		jdbc.sql("""
+				INSERT INTO appointment (customer_name, phone, phone_key, device_brand, device_model,
+				                         issue, appointment_date, slot_time, status)
+				VALUES (:cn, :ph, :pk, :br, :mo, :is, :d, :t, 'BOOKED')
+				""")
+				.param("cn", a.customerName()).param("ph", a.phone()).param("pk", phoneKey)
+				.param("br", a.deviceBrand()).param("mo", a.deviceModel()).param("is", a.issue())
+				.param("d", a.appointmentDate()).param("t", a.slotTime())
+				.update(keys, "id");
+		return keys.getKey().longValue();
+	}
+
+	public int updateStatus(long id, String status) {
+		return jdbc.sql("UPDATE appointment SET status = :s WHERE id = :id")
+				.param("s", status).param("id", id).update();
+	}
+
+	public void markArrived(long id, long repairJobId) {
+		jdbc.sql("UPDATE appointment SET status = 'ARRIVED', repair_job_id = :j WHERE id = :id")
+				.param("j", repairJobId).param("id", id).update();
+	}
+}
