@@ -5,6 +5,9 @@ import { issueIcon } from './search.js';
 
 const OTHER = '__other__';
 
+/** Screen or display repair: the shop's main repair, so it is shown first and highlighted. */
+const isScreen = name => /screen|display/i.test(name);
+
 /**
  * Step 2: what is wrong. Each problem is a big card with its price. "Something else" lets the customer
  * describe it; the shop then quotes after looking at the phone.
@@ -16,6 +19,8 @@ export default function IssueStep({ device, issues, selected, onSelect, onNext, 
   const [tried, setTried] = useState(false);
   // A phone typed in by hand has no price list, so it can only describe the problem.
   const listed = device.modelId !== null && (issues ?? []).length > 0;
+  // Screen repairs first; the rest keep the order the price list gives them.
+  const ordered = [...(issues ?? [])].sort((a, b) => Number(isScreen(b.issue)) - Number(isScreen(a.issue)));
   const choice = selected ? (selected.custom ? OTHER : selected.name) : '';
   const text = selected?.custom ? selected.name : '';
 
@@ -34,13 +39,17 @@ export default function IssueStep({ device, issues, selected, onSelect, onNext, 
       ) : (
         <fieldset className="choice-grid" aria-describedby={missing ? 'issue-err' : undefined}>
           <legend className="sr-only">What is wrong with the phone</legend>
-          {listed && issues.map(i => (
-            <label key={i.issueId} className="choice">
+          {listed && ordered.map(i => (
+            <label key={i.issueId} className={`choice${isScreen(i.issue) ? ' featured' : ''}`}>
               <input type="radio" name="issue" value={i.issue} checked={choice === i.issue}
                 onChange={() => onSelect({ name: i.issue, price: i.price, custom: false })} />
               <span className="choice-body">
+                {isScreen(i.issue) && <span className="choice-badge">Most popular</span>}
                 <span className="choice-icon" aria-hidden="true">{issueIcon(i.issue)}</span>
                 <span className="choice-name">{i.issue}</span>
+                {isScreen(i.issue) && (
+                  <span className="choice-note">Cracked glass, lines, a black screen or touch not working</span>
+                )}
                 <span className="choice-price">Rs {price(i.price)}</span>
               </span>
             </label>

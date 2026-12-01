@@ -304,6 +304,16 @@ label.check input { width: 22px; min-height: 22px; height: 22px; flex: 0 0 auto;
 .choice-name { font-weight: 700; color: var(--ink); line-height: 1.25; }
 .choice-price { margin-top: auto; font-weight: 700; color: var(--brand-800); font-size: .95rem; }
 .choice-price.muted { color: var(--muted); font-weight: 500; font-size: .85rem; }
+/* The main repair (screen replacement): a full-width card at the top that stands out. */
+.choice.featured { grid-column: 1 / -1; }
+.choice.featured .choice-body { position: relative; min-height: 0; padding: 1rem 1rem .9rem; border-color: var(--accent); background: linear-gradient(135deg, #fffbeb, #fff 70%); box-shadow: var(--shadow-sm); }
+.choice.featured .choice-body:hover { border-color: #d97706; background: linear-gradient(135deg, #fef3c7, #fff 70%); }
+.choice.featured input:checked + .choice-body { border-color: var(--brand-700); background: var(--brand-50); box-shadow: 0 0 0 1px var(--brand-700); }
+.choice.featured .choice-icon { font-size: 2rem; }
+.choice.featured .choice-name { font-size: 1.15rem; }
+.choice.featured .choice-price { font-size: 1.15rem; margin-top: .35rem; }
+.choice-badge { position: absolute; top: .7rem; right: .7rem; padding: .15rem .6rem; border-radius: 999px; background: #92400e; color: #fff; font-size: .75rem; font-weight: 700; letter-spacing: .02em; }
+.choice-note { color: var(--muted); font-size: .88rem; line-height: 1.35; }
 .estimate { margin: 0; padding: .6rem .8rem; background: var(--brand-50); border-radius: var(--radius-sm); color: var(--brand-800); }
 .estimate .muted { display: block; font-size: .85rem; }
 
