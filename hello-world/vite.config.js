@@ -13,18 +13,14 @@ export default defineConfig(({ mode }) => {
   // service such as Render needs to route it. secure verifies its HTTPS certificate.
   const proxyTo = extra => ({ target: backend, changeOrigin: true, secure: true, ...extra });
 
-  // GET /login and GET /logout are React pages/links, only the POSTs belong to Spring Boot.
-  const postOnly = proxyTo({ bypass: req => (req.method === 'GET' ? '/index.html' : undefined) });
-
   return {
     plugins: [react()],
     server: {
       port: 5173,
-      // Everything goes through this one origin, so the Spring session cookie works unchanged.
+      // Everything the backend serves, including sign in and out, lives under /api. Going through this one
+      // origin keeps the Spring session cookie working unchanged.
       proxy: {
         '/api': proxyTo(),
-        '/login': postOnly,
-        '/logout': postOnly,
       },
     },
   };

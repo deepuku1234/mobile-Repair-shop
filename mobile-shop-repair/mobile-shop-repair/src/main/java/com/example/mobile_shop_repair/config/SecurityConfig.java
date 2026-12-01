@@ -9,6 +9,9 @@ import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+
+import com.example.mobile_shop_repair.service.RateLimiter;
 
 @Configuration
 public class SecurityConfig {
@@ -19,20 +22,25 @@ public class SecurityConfig {
 	}
 
 	@Bean
-	SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+	SecurityFilterChain filterChain(HttpSecurity http, RateLimiter rateLimiter) throws Exception {
 		http
+			// Not a bean on purpose: a Filter bean would also be registered with the servlet container.
+			.addFilterBefore(new LoginThrottleFilter(rateLimiter), UsernamePasswordAuthenticationFilter.class)
 			// CSRF tokens are disabled because the API is called by a same-origin page and the
 			// session cookie is SameSite=Strict (see application.properties).
 			.csrf(csrf -> csrf.disable())
 			.authorizeHttpRequests(a -> a
-				.requestMatchers("/login", "/error").permitAll()
+				// Sign in and out live under /api so that a UI hosted elsewhere needs only one proxy rule (/api/*).
+				// GET /login is the React sign-in page.
+				.requestMatchers("/login", "/error", "/api/login", "/api/logout").permitAll()
 				// The React app (hello-world): its HTML shell and built files are public. The pages
 				// are only a shell; every piece of data still comes from /api/**, which is protected.
 				.requestMatchers(HttpMethod.GET, "/", "/index.html", "/assets/**", "/book", "/shop",
 						"/staff", "/staff/*", "/invoice/*").permitAll()
 				// Public customer APIs (repair booking, second-hand phone shop)
 				.requestMatchers("/api/public/**").permitAll()
-				.requestMatchers("/api/users/**", "/api/dashboard", "/api/repair-prices/**").hasRole("ADMIN")
+				.requestMatchers("/api/users/**", "/api/dashboard", "/api/repair-prices/**",
+						"/api/whatsapp-messages/**").hasRole("ADMIN")
 				.requestMatchers(HttpMethod.DELETE, "/api/repairs/*/parts/*").hasAnyRole("ADMIN", "TECHNICIAN")
 				// Deleting a photo is routine front-desk work, unlike deleting a whole record
 				.requestMatchers(HttpMethod.DELETE, "/api/used-phone-photos/*").hasAnyRole("ADMIN", "FRONTDESK")
@@ -54,10 +62,10 @@ public class SecurityConfig {
 			// instead of redirecting to an HTML page.
 			.formLogin(f -> f
 				.loginPage("/login")
-				.loginProcessingUrl("/login")
+				.loginProcessingUrl("/api/login")
 				.successHandler((request, response, auth) -> response.setStatus(HttpStatus.NO_CONTENT.value()))
 				.failureHandler((request, response, ex) -> response.setStatus(HttpStatus.UNAUTHORIZED.value())))
-			.logout(l -> l.logoutUrl("/logout")
+			.logout(l -> l.logoutUrl("/api/logout")
 				.logoutSuccessHandler((request, response, auth) -> response.setStatus(HttpStatus.NO_CONTENT.value())))
 			.exceptionHandling(e -> e.defaultAuthenticationEntryPointFor(
 				new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),

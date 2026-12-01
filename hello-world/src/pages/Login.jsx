@@ -14,13 +14,15 @@ export default function Login() {
     setBusy(true);
     setError('');
     try {
-      const res = await fetch('/login', {
+      const res = await fetch('/api/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams(new FormData(ev.target)),
       });
       if (res.ok) {
         navigate('/staff');
+      } else if (res.status === 429) {
+        setError('Too many sign-in attempts. Please wait 15 minutes and try again.');
       } else {
         setError('Invalid username or password.');
       }

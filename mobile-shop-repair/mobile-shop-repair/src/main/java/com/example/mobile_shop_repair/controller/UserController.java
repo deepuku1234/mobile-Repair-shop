@@ -34,6 +34,15 @@ public class UserController {
 		return new CurrentUser(auth.getName(), role);
 	}
 
+	record PasswordChange(String currentPassword, String newPassword) {
+	}
+
+	@PostMapping("/me/password")
+	public ResponseEntity<Void> changePassword(@RequestBody PasswordChange body, Authentication auth) {
+		service.changePassword(auth.getName(), body.currentPassword(), body.newPassword());
+		return ResponseEntity.noContent().build();
+	}
+
 	/** Usernames that can be assigned to repair jobs. */
 	@GetMapping("/staff")
 	public List<String> staff() {

@@ -52,6 +52,11 @@ public class UserRepository {
 				.param("u", username).param("p", encodedPassword).param("r", role).update();
 	}
 
+	public int updatePassword(String username, String encodedPassword) {
+		return jdbc.sql("UPDATE app_user SET password = :p WHERE LOWER(username) = LOWER(:u)")
+				.param("p", encodedPassword).param("u", username).update();
+	}
+
 	public int delete(long id) {
 		return jdbc.sql("DELETE FROM app_user WHERE id = :id").param("id", id).update();
 	}

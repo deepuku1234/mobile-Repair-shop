@@ -11,6 +11,8 @@ import UsedPhones from '../staff/UsedPhones.jsx';
 import Dashboard from '../staff/Dashboard.jsx';
 import Users from '../staff/Users.jsx';
 import RepairPrices from '../staff/RepairPrices.jsx';
+import WhatsAppLog from '../staff/WhatsAppLog.jsx';
+import Account from '../staff/Account.jsx';
 import Logo from '../components/Logo.jsx';
 import { useShopInfo } from '../shopInfo.js';
 
@@ -24,6 +26,8 @@ const TABS = [
   { id: 'dashboard', label: 'Dashboard', View: Dashboard, roles: ['ADMIN'] },
   { id: 'prices', label: 'Repair prices', View: RepairPrices, roles: ['ADMIN'] },
   { id: 'users', label: 'Users', View: Users, roles: ['ADMIN'] },
+  { id: 'whatsapp', label: 'WhatsApp log', View: WhatsAppLog, roles: ['ADMIN'] },
+  { id: 'account', label: 'My account', View: Account },
 ];
 
 export default function Staff() {
@@ -44,7 +48,7 @@ export default function Staff() {
 
   async function signOut() {
     try {
-      await fetch('/logout', { method: 'POST' });
+      await fetch('/api/logout', { method: 'POST' });
     } finally {
       navigate('/login');
     }

@@ -1,5 +1,6 @@
 package com.example.mobile_shop_repair.model;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -15,5 +16,7 @@ public record Appointment(
 		LocalTime slotTime,
 		String status,
 		Long repairJobId,
+		/** Price from the repair price list when the customer booked; null if the device or issue is not listed. */
+		BigDecimal estimatedPrice,
 		LocalDateTime createdAt) {
 }

@@ -14,14 +14,18 @@ import java.util.concurrent.Executors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
 
 import com.example.mobile_shop_repair.config.WhatsAppProperties;
 import com.example.mobile_shop_repair.model.Appointment;
 import com.example.mobile_shop_repair.model.BuyEnquiry;
 import com.example.mobile_shop_repair.model.SellRequest;
+import com.example.mobile_shop_repair.model.WhatsAppMessage;
+import com.example.mobile_shop_repair.repository.WhatsAppMessageRepository;
 
 import jakarta.annotation.PreDestroy;
 
@@ -38,11 +42,13 @@ public class WhatsAppService {
 	private static final String AISENSY_PATH = "/campaign/t1/api/v2";
 
 	private final WhatsAppProperties props;
+	private final WhatsAppMessageRepository messages;
 	private final RestClient client;
 	private final ExecutorService executor = Executors.newFixedThreadPool(2);
 
-	public WhatsAppService(WhatsAppProperties props) {
+	public WhatsAppService(WhatsAppProperties props, WhatsAppMessageRepository messages) {
 		this.props = props;
+		this.messages = messages;
 		HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 		JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(http);
 		factory.setReadTimeout(Duration.ofSeconds(10));
@@ -163,24 +169,93 @@ public class WhatsAppService {
 			log.info("WhatsApp is not enabled; would send '{}' to number ending {}", template, last4(to));
 			return;
 		}
-		executor.execute(() -> {
-			try {
-				if (props.isAisensy()) {
-					sendViaAisensy(to, userName, template, params, source);
-				}
-				else {
-					sendViaMeta(to, template, params);
-				}
-				log.info("WhatsApp '{}' sent via {} to number ending {}", template, props.provider(), last4(to));
-			}
-			catch (Exception e) {
-				log.warn("WhatsApp '{}' via {} to number ending {} failed: {}",
-						template, props.provider(), last4(to), e.getMessage());
-			}
-		});
+		executor.execute(() -> deliver(to, userName, template, params, source));
 	}
 
-	private void sendViaAisensy(String to, String userName, String campaign, List<String> params, String source) {
+	/**
+	 * Calls the provider, retrying temporary failures, and records the outcome. "SENT" means the provider
+	 * accepted the request; whether the phone received it can only be seen in the provider's dashboard.
+	 */
+	private void deliver(String to, String userName, String template, List<String> params, String source) {
+		int maxAttempts = Math.max(1, props.maxAttempts());
+		long delay = Math.max(0, props.retryDelayMs());
+		int attempts = 0;
+		Integer httpStatus = null;
+		String body = null;
+		String error = null;
+		boolean accepted = false;
+		while (attempts < maxAttempts) {
+			attempts++;
+			boolean retryable;
+			try {
+				ResponseEntity<String> res = props.isAisensy()
+						? sendViaAisensy(to, userName, template, params, source)
+						: sendViaMeta(to, template, params);
+				httpStatus = res.getStatusCode().value();
+				body = res.getBody();
+				accepted = !providerRejected(body);
+				error = accepted ? null : "The provider answered OK but reported a failure";
+				retryable = false;
+			}
+			catch (RestClientResponseException e) {
+				httpStatus = e.getStatusCode().value();
+				body = e.getResponseBodyAsString();
+				error = "HTTP " + httpStatus;
+				// A 4xx (bad key, unknown campaign, bad number) will not fix itself, so do not retry it.
+				retryable = httpStatus >= 500 || httpStatus == 429;
+			}
+			catch (Exception e) {
+				httpStatus = null;
+				body = null;
+				error = e.getClass().getSimpleName() + ": " + e.getMessage();
+				retryable = true;
+			}
+			if (accepted || !retryable || attempts >= maxAttempts) {
+				break;
+			}
+			try {
+				Thread.sleep(delay * (1L << (attempts - 1)));
+			}
+			catch (InterruptedException ie) {
+				Thread.currentThread().interrupt();
+				break;
+			}
+		}
+		if (accepted) {
+			log.info("WhatsApp '{}' accepted by {} for number ending {} (attempt {}): {}",
+					template, props.provider(), last4(to), attempts, shorten(body, 200));
+		}
+		else {
+			log.warn("WhatsApp '{}' via {} to number ending {} FAILED after {} attempt(s): {} {}",
+					template, props.provider(), last4(to), attempts, error, shorten(body, 200));
+		}
+		record(new WhatsAppMessage(null, props.provider(), template, source, to, accepted ? "SENT" : "FAILED",
+				attempts, httpStatus, shorten(body, 1000), shorten(error, 500), null));
+	}
+
+	private void record(WhatsAppMessage message) {
+		try {
+			messages.insert(message);
+		}
+		catch (RuntimeException e) {
+			log.warn("Could not store the WhatsApp message record: {}", e.getMessage());
+		}
+	}
+
+	/** Some providers answer HTTP 200 with a body that says the request failed. */
+	private static boolean providerRejected(String body) {
+		return body != null && body.matches("(?is).*\"success\"\\s*:\\s*\"?false\"?.*");
+	}
+
+	private static String shorten(String text, int max) {
+		if (text == null) {
+			return null;
+		}
+		return text.length() <= max ? text : text.substring(0, max);
+	}
+
+	private ResponseEntity<String> sendViaAisensy(String to, String userName, String campaign, List<String> params,
+			String source) {
 		Map<String, Object> body = new LinkedHashMap<>();
 		body.put("apiKey", props.apiKey());
 		body.put("campaignName", campaign);
@@ -190,15 +265,15 @@ public class WhatsAppService {
 		if (!params.isEmpty()) {
 			body.put("templateParams", params);
 		}
-		client.post()
+		return client.post()
 				.uri(AISENSY_PATH)
 				.contentType(MediaType.APPLICATION_JSON)
 				.body(body)
 				.retrieve()
-				.toBodilessEntity();
+				.toEntity(String.class);
 	}
 
-	private void sendViaMeta(String to, String template, List<String> params) {
+	private ResponseEntity<String> sendViaMeta(String to, String template, List<String> params) {
 		List<Map<String, String>> parameters = params.stream()
 				.map(p -> Map.of("type", "text", "text", p)).toList();
 		Map<String, Object> templateBody = new LinkedHashMap<>();
@@ -207,7 +282,7 @@ public class WhatsAppService {
 		if (!parameters.isEmpty()) {
 			templateBody.put("components", List.of(Map.of("type", "body", "parameters", parameters)));
 		}
-		client.post()
+		return client.post()
 				.uri("/{version}/{id}/messages", props.apiVersion(), props.phoneNumberId())
 				.header("Authorization", "Bearer " + props.accessToken())
 				.contentType(MediaType.APPLICATION_JSON)
@@ -217,7 +292,7 @@ public class WhatsAppService {
 						"type", "template",
 						"template", templateBody))
 				.retrieve()
-				.toBodilessEntity();
+				.toEntity(String.class);
 	}
 
 	/** Digits only with a country code, e.g. "98765 43210" becomes "919876543210". Null if unusable. */

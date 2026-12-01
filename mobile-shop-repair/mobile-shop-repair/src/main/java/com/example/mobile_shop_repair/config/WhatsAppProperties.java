@@ -41,7 +41,11 @@ public record WhatsAppProperties(
 		/** Sent to a customer when the shop makes or changes an offer on their phone. Blank = off. */
 		@DefaultValue("") String offerTemplate,
 		/** Allowed: name, device, offer, asking, id. */
-		@DefaultValue({ "name", "device", "offer", "id" }) List<String> offerParams) {
+		@DefaultValue({ "name", "device", "offer", "id" }) List<String> offerParams,
+		/** Total tries per message (1 = no retry). Only network errors, HTTP 429 and 5xx are retried. */
+		@DefaultValue("3") int maxAttempts,
+		/** Wait before the second try; doubles after each further failure. */
+		@DefaultValue("1000") long retryDelayMs) {
 
 	public boolean isAisensy() {
 		return "aisensy".equalsIgnoreCase(provider);

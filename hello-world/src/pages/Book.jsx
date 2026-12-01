@@ -152,6 +152,9 @@ function BookForm() {
           <div className="confirm-details">
             <p><strong>{longDate(booked.appointmentDate)}</strong> at <strong>{hhmm(booked.slotTime)}</strong></p>
             <p>{booked.customerName} - {booked.deviceBrand} {booked.deviceModel}<br />{booked.issue}</p>
+          {booked.estimatedPrice != null && (
+            <p>Estimated price: <strong>Rs {price(booked.estimatedPrice)}</strong>. The final price is confirmed after the phone is checked.</p>
+          )}
           </div>
           <div className="actions">
             <WhatsAppButton text={`Hi, I have booked repair appointment #${booked.id} for ${longDate(booked.appointmentDate)}`

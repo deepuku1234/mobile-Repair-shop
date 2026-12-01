@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, send } from '../api.js';
 import { useFlash } from '../Flash.jsx';
-import { can, hhmm } from '../format.js';
+import { can, hhmm, money } from '../format.js';
 
 export default function Appointments({ me }) {
   const { say, guard } = useFlash();
@@ -43,7 +43,7 @@ export default function Appointments({ me }) {
       </div>
       <table>
         <thead>
-          <tr><th>#</th><th>Date</th><th>Time</th><th>Customer</th><th>Phone</th><th>Device</th><th>Issue</th><th>Status</th><th>Actions</th></tr>
+          <tr><th>#</th><th>Date</th><th>Time</th><th>Customer</th><th>Phone</th><th>Device</th><th>Issue</th><th className="num">Estimate</th><th>Status</th><th>Actions</th></tr>
         </thead>
         <tbody>
           {list.map(a => (
@@ -55,6 +55,7 @@ export default function Appointments({ me }) {
               <td>{a.phone}</td>
               <td>{a.deviceBrand} {a.deviceModel}</td>
               <td>{a.issue}</td>
+              <td className="num">{a.estimatedPrice == null ? '-' : money(a.estimatedPrice)}</td>
               <td>{a.status}{a.repairJobId && <><br /><small>Job #{a.repairJobId}</small></>}</td>
               <td>
                 <div className="row-actions">
@@ -69,7 +70,7 @@ export default function Appointments({ me }) {
               </td>
             </tr>
           ))}
-          {list.length === 0 && <tr><td colSpan="9">No appointments found.</td></tr>}
+          {list.length === 0 && <tr><td colSpan="10">No appointments found.</td></tr>}
         </tbody>
       </table>
     </section>
