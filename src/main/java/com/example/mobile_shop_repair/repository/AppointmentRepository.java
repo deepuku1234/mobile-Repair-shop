@@ -1,7 +1,6 @@
 package com.example.mobile_shop_repair.repository;
 
 import java.time.LocalDate;
-import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -40,11 +39,6 @@ public class AppointmentRepository {
 	public Optional<Appointment> findById(long id) {
 		return jdbc.sql(SELECT + " WHERE id = :id").param("id", id)
 				.query(Appointment.class).optional();
-	}
-
-	public List<LocalTime> findBookedTimes(LocalDate date) {
-		return jdbc.sql("SELECT slot_time FROM appointment WHERE appointment_date = :d AND status = 'BOOKED'")
-				.param("d", date).query(LocalTime.class).list();
 	}
 
 	public long countActiveByPhone(String phoneKey, LocalDate from) {

@@ -7,6 +7,7 @@ import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,6 +18,7 @@ import com.example.mobile_shop_repair.exception.BadRequestException;
 import com.example.mobile_shop_repair.exception.ConflictException;
 import com.example.mobile_shop_repair.model.Appointment;
 import com.example.mobile_shop_repair.model.RepairJob;
+import com.example.mobile_shop_repair.model.SlotInfo;
 import com.example.mobile_shop_repair.support.AbstractDatabaseTest;
 
 class AppointmentFlowTest extends AbstractDatabaseTest {
@@ -102,22 +104,48 @@ class AppointmentFlowTest extends AbstractDatabaseTest {
 	}
 
 	@Test
-	void aTakenSlotCannotBeBookedTwice() {
-		appointments.book(request("9876500007", "Samsung", "Galaxy A35", "Camera Repair", LocalTime.of(12, 0)), "ip-dup-1");
+	void manyCustomersCanBookTheSameTime() {
+		Appointment a = appointments.book(
+				request("9876500007", "Samsung", "Galaxy A35", "Camera Repair", LocalTime.of(12, 0)), "ip-many-1");
+		Appointment b = appointments.book(
+				request("9876500008", "Apple", "iPhone 14", "Battery Replacement", LocalTime.of(12, 0)), "ip-many-2");
+		Appointment c = appointments.book(
+				request("9876500014", "Redmi", "Redmi Note 13", "Screen Replacement", LocalTime.of(12, 0)), "ip-many-3");
 
-		assertThatThrownBy(() -> appointments.book(
-				request("9876500008", "Samsung", "Galaxy A35", "Camera Repair", LocalTime.of(12, 0)), "ip-dup-2"))
-				.isInstanceOf(ConflictException.class);
+		assertThat(List.of(a.id(), b.id(), c.id())).doesNotHaveDuplicates();
+		assertThat(List.of(a.slotTime(), b.slotTime(), c.slotTime())).containsOnly(LocalTime.of(12, 0));
+		assertThat(List.of(a.status(), b.status(), c.status())).containsOnly("BOOKED");
 	}
 
 	@Test
-	void aCancelledSlotCanBeBookedAgain() {
+	void aTimeStaysAvailableHoweverManyHaveBookedIt() {
+		appointments.book(request("9876500015", "Samsung", "Galaxy A35", "Camera Repair", LocalTime.of(16, 0)), "ip-open-1");
+		appointments.book(request("9876500016", "Samsung", "Galaxy A35", "Camera Repair", LocalTime.of(16, 0)), "ip-open-2");
+
+		SlotInfo slot = appointments.slots(nextOpenDay()).stream()
+				.filter(s -> s.time().equals(LocalTime.of(16, 0))).findFirst().orElseThrow();
+
+		assertThat(slot.available()).isTrue();
+	}
+
+	@Test
+	void theSamePhoneCannotHoldTheSameTimeTwice() {
+		appointments.book(request("9876500017", "Samsung", "Galaxy A35", "Camera Repair", LocalTime.of(16, 30)), "ip-same-1");
+
+		assertThatThrownBy(() -> appointments.book(
+				request("9876500017", "Samsung", "Galaxy A35", "Camera Repair", LocalTime.of(16, 30)), "ip-same-2"))
+				.isInstanceOf(ConflictException.class)
+				.hasMessageContaining("already has a booking at that time");
+	}
+
+	@Test
+	void aCancelledBookingFreesTheTimeForTheSamePhone() {
 		Appointment first = appointments.book(
 				request("9876500009", "Samsung", "Galaxy A35", "Camera Repair", LocalTime.of(12, 30)), "ip-cancel-1");
 		appointments.cancelByCustomer(first.id(), "9876500009", "ip-cancel-1");
 
 		Appointment second = appointments.book(
-				request("9876500010", "Samsung", "Galaxy A35", "Camera Repair", LocalTime.of(12, 30)), "ip-cancel-2");
+				request("9876500009", "Samsung", "Galaxy A35", "Camera Repair", LocalTime.of(12, 30)), "ip-cancel-2");
 
 		assertThat(second.id()).isNotEqualTo(first.id());
 	}
