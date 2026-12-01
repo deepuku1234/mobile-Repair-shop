@@ -1,6 +1,7 @@
 package com.example.mobile_shop_repair.db;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -39,7 +40,7 @@ class MigrationTest {
 		var result = flyway(url).migrate();
 
 		assertThat(result.success).isTrue();
-		assertThat(result.migrationsExecuted).isEqualTo(3);
+		assertThat(result.migrationsExecuted).isEqualTo(4);
 		JdbcClient db = jdbc(url);
 		assertThat(db.sql("SELECT COUNT(*) FROM phone_model").query(Long.class).single()).isEqualTo(100);
 		assertThat(db.sql("SELECT COUNT(*) FROM repair_issue").query(Long.class).single()).isEqualTo(8);
@@ -64,7 +65,7 @@ class MigrationTest {
 		var result = flyway(url).migrate();
 
 		assertThat(result.success).isTrue();
-		assertThat(result.migrationsExecuted).as("only V2 and V3 run; V1 is the baseline").isEqualTo(2);
+		assertThat(result.migrationsExecuted).as("V2 to V4 run; V1 is the baseline").isEqualTo(3);
 		JdbcClient db = jdbc(url);
 		assertThat(db.sql("SELECT name FROM customer").query(String.class).single()).isEqualTo("Existing Customer");
 		assertThat(db.sql("SELECT COUNT(*) FROM repair_price WHERE price = 1234").query(Long.class).single())
@@ -72,6 +73,40 @@ class MigrationTest {
 		assertThat(db.sql("SELECT COUNT(*) FROM phone_model").query(Long.class).single()).isEqualTo(100);
 		assertThat(db.sql("SELECT COUNT(*) FROM information_schema.columns WHERE table_name = 'appointment' "
 				+ "AND column_name = 'estimated_price'").query(Long.class).single()).isEqualTo(1);
+	}
+
+	@Test
+	void afterMigrationManyCustomersShareATimeButOnePhoneCannotRepeatIt() throws Exception {
+		String url = TestDatabase.jdbcUrl(TestDatabase.createDatabase());
+		try (Connection c = DriverManager.getConnection(url, TestDatabase.username(), TestDatabase.password())) {
+			// The old rule, as on the live database before this change: one active booking per time.
+			ScriptUtils.executeSqlScript(c, new ClassPathResource("db/migration/V1__baseline.sql"));
+			assertThatThrownBy(() -> {
+				insertBooking(c, "9000000001");
+				insertBooking(c, "9000000002");
+			}).as("old rule rejects a second customer").isInstanceOf(SQLException.class);
+			c.createStatement().execute("DELETE FROM appointment");
+		}
+
+		flyway(url).migrate();
+
+		try (Connection c = DriverManager.getConnection(url, TestDatabase.username(), TestDatabase.password())) {
+			insertBooking(c, "9000000001");
+			insertBooking(c, "9000000002");
+			insertBooking(c, "9000000003");
+			assertThatThrownBy(() -> insertBooking(c, "9000000001"))
+					.as("the same phone cannot hold the same time twice").isInstanceOf(SQLException.class);
+			c.createStatement().execute("UPDATE appointment SET status = 'CANCELLED' WHERE phone_key = '9000000001'");
+			insertBooking(c, "9000000001");
+		}
+	}
+
+	private static void insertBooking(Connection c, String phoneKey) throws SQLException {
+		c.createStatement().execute("""
+				INSERT INTO appointment (customer_name, phone, phone_key, device_brand, device_model, issue,
+				                         appointment_date, slot_time, status)
+				VALUES ('Test', '%s', '%s', 'Samsung', 'Galaxy A35', 'Screen', '2030-01-07', '10:00', 'BOOKED')
+				""".formatted(phoneKey, phoneKey));
 	}
 
 	@Test

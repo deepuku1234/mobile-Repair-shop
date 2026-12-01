@@ -64,13 +64,14 @@ public class AppointmentService {
 
 	public List<SlotInfo> slots(LocalDate date) {
 		validateDate(date);
-		List<LocalTime> booked = appointments.findBookedTimes(date);
 		LocalDate today = LocalDate.now();
 		LocalTime now = LocalTime.now();
 		List<SlotInfo> out = new ArrayList<>();
+		// Any number of customers may book the same time (staff work in parallel), so only times that
+		// have already passed today are unavailable.
 		for (LocalTime t : allSlotTimes()) {
 			boolean past = date.equals(today) && !t.isAfter(now);
-			out.add(new SlotInfo(t, !past && !booked.contains(t)));
+			out.add(new SlotInfo(t, !past));
 		}
 		return out;
 	}
@@ -98,7 +99,7 @@ public class AppointmentService {
 		SlotInfo slot = slots(r.date()).stream().filter(s -> s.time().equals(time)).findFirst()
 				.orElseThrow(() -> new BadRequestException("That is not a valid time slot"));
 		if (!slot.available()) {
-			throw new ConflictException("Sorry, that time slot is no longer available. Please pick another.");
+			throw new ConflictException("Sorry, that time has already passed. Please pick another.");
 		}
 		if (appointments.countActiveByPhone(phoneKey, LocalDate.now()) >= props.maxActivePerPhone()) {
 			throw new BadRequestException("This phone number already has the maximum of "
@@ -112,7 +113,7 @@ public class AppointmentService {
 					r.date(), time, "BOOKED", null, estimate, null), phoneKey);
 		}
 		catch (DuplicateKeyException e) {
-			throw new ConflictException("Sorry, that time slot was just taken. Please pick another.");
+			throw new ConflictException("This phone number already has a booking at that time.");
 		}
 		return get(id);
 	}
