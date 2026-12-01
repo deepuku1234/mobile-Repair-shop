@@ -7,7 +7,7 @@ WORKDIR /app
 COPY pom.xml .
 COPY src ./src
 # -DskipUi=true skips the Node/React build, so no hello-world folder is needed.
-RUN mvn -B -DskipTests -DskipUi=true package
+RUN mvn -B -Dmaven.test.skip=true -DskipUi=true package
 
 # ---- run ----
 FROM eclipse-temurin:17-jre

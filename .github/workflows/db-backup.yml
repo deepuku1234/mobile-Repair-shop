@@ -1,0 +1,54 @@
+# Nightly encrypted backup of the Neon database.
+#
+# Setup (GitHub: Settings > Secrets and variables > Actions > New repository secret):
+#   NEON_DIRECT_URL    Neon connection string for the DIRECT host (the host name without "-pooler"),
+#                      e.g. postgresql://user:password@ep-xxxx.c-5.ap-southeast-1.aws.neon.tech/MobileRepair?sslmode=require
+#   BACKUP_PASSPHRASE  a long random passphrase. Keep a copy somewhere safe: without it a backup cannot be opened.
+#
+# GitHub only runs scheduled workflows from the repository's DEFAULT branch, so this file must be on it.
+#
+# The dump is encrypted before it is uploaded, because it holds customer data. To restore:
+#   openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass pass:YOUR_PASSPHRASE -in mobilerepair-DATE.dump.enc -out backup.dump
+#   pg_restore --clean --if-exists --no-owner -d "postgresql://...target database..." backup.dump
+name: Database backup
+
+on:
+  schedule:
+    - cron: "30 20 * * *"   # 20:30 UTC = 02:00 India time
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Dump the database
+        env:
+          DATABASE_URL: ${{ secrets.NEON_DIRECT_URL }}
+        run: |
+          test -n "$DATABASE_URL" || { echo "Secret NEON_DIRECT_URL is not set"; exit 1; }
+          docker run --rm -e DATABASE_URL postgres:17 sh -c \
+            'pg_dump --format=custom --no-owner --no-privileges \
+               --exclude-table-data=spring_session --exclude-table-data=spring_session_attributes \
+               "$DATABASE_URL"' > backup.dump
+          test -s backup.dump
+
+      - name: Encrypt the dump
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          test -n "$BACKUP_PASSPHRASE" || { echo "Secret BACKUP_PASSPHRASE is not set"; exit 1; }
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:BACKUP_PASSPHRASE \
+            -in backup.dump -out "mobilerepair-$(date -u +%F).dump.enc"
+          rm backup.dump
+
+      - name: Keep the encrypted backup for 14 days
+        uses: actions/upload-artifact@v4
+        with:
+          name: neon-backup
+          path: mobilerepair-*.dump.enc
+          retention-days: 14
+          if-no-files-found: error

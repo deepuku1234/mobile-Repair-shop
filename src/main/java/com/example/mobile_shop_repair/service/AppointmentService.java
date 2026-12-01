@@ -25,6 +25,7 @@ import com.example.mobile_shop_repair.model.BookingInfo;
 import com.example.mobile_shop_repair.model.RepairJob;
 import com.example.mobile_shop_repair.model.SlotInfo;
 import com.example.mobile_shop_repair.repository.AppointmentRepository;
+import com.example.mobile_shop_repair.repository.RepairPriceRepository;
 import com.example.mobile_shop_repair.util.Validation;
 
 @Service
@@ -39,9 +40,12 @@ public class AppointmentService {
 	private final BookingProperties props;
 	private final RateLimiter rateLimiter;
 	private final WhatsAppProperties whatsApp;
+	private final RepairPriceRepository prices;
 
 	public AppointmentService(AppointmentRepository appointments, RepairJobService jobs,
-			BookingProperties props, RateLimiter rateLimiter, WhatsAppProperties whatsApp) {
+			BookingProperties props, RateLimiter rateLimiter, WhatsAppProperties whatsApp,
+			RepairPriceRepository prices) {
+		this.prices = prices;
 		this.appointments = appointments;
 		this.jobs = jobs;
 		this.props = props;
@@ -102,8 +106,10 @@ public class AppointmentService {
 		}
 		long id;
 		try {
+			// The price is looked up here, never taken from the request, so it cannot be tampered with.
+			BigDecimal estimate = prices.findPrice(brand, model, issue).orElse(null);
 			id = appointments.insert(new Appointment(null, name, phone, brand, model, issue,
-					r.date(), time, "BOOKED", null, null), phoneKey);
+					r.date(), time, "BOOKED", null, estimate, null), phoneKey);
 		}
 		catch (DuplicateKeyException e) {
 			throw new ConflictException("Sorry, that time slot was just taken. Please pick another.");
@@ -163,7 +169,7 @@ public class AppointmentService {
 		}
 		RepairJob job = jobs.create(new RepairJob(null, null, a.customerName(), a.phone(),
 				a.deviceBrand(), a.deviceModel(), null, a.issue(), "RECEIVED", null,
-				BigDecimal.ZERO, BigDecimal.ZERO, null));
+				a.estimatedPrice() == null ? BigDecimal.ZERO : a.estimatedPrice(), BigDecimal.ZERO, null));
 		appointments.markArrived(id, job.id());
 		return job;
 	}

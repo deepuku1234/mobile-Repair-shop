@@ -66,6 +66,22 @@ public class UserService implements UserDetailsService {
 		return users.findByUsername(name).orElseThrow();
 	}
 
+	/** Lets a signed-in user replace their own password. The current password must be given again. */
+	public void changePassword(String username, String currentPassword, String newPassword) {
+		Credentials c = users.findCredentials(username)
+				.orElseThrow(() -> new NotFoundException("User", 0));
+		if (currentPassword == null || !encoder.matches(currentPassword, c.password())) {
+			throw new BadRequestException("The current password is not correct");
+		}
+		if (newPassword == null || newPassword.length() < 8 || newPassword.length() > 72) {
+			throw new BadRequestException("The new password must be 8-72 characters");
+		}
+		if (newPassword.equals(currentPassword)) {
+			throw new BadRequestException("The new password must be different from the current one");
+		}
+		users.updatePassword(c.username(), encoder.encode(newPassword));
+	}
+
 	public void delete(long id, String currentUsername) {
 		AppUser target = users.findById(id).orElseThrow(() -> new NotFoundException("User", id));
 		if (target.username().equalsIgnoreCase(currentUsername)) {

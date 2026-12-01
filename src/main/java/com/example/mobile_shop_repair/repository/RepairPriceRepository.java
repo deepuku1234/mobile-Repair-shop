@@ -2,6 +2,7 @@ package com.example.mobile_shop_repair.repository;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -68,6 +69,21 @@ public class RepairPriceRepository {
 				SELECT :to, issue_id, price FROM repair_price WHERE model_id = :from
 				""")
 				.param("from", fromModelId).param("to", toModelId).update();
+	}
+
+	/** Price for a device and issue, matched by name (ignoring case). Empty when either is not in the list. */
+	public Optional<BigDecimal> findPrice(String brand, String model, String issue) {
+		return jdbc.sql("""
+				SELECT p.price
+				FROM repair_price p
+				JOIN phone_model m ON m.id = p.model_id
+				JOIN repair_issue i ON i.id = p.issue_id
+				WHERE m.active AND i.active
+				  AND LOWER(m.brand) = LOWER(:brand) AND LOWER(m.model) = LOWER(:model)
+				  AND LOWER(i.name) = LOWER(:issue)
+				""")
+				.param("brand", brand).param("model", model).param("issue", issue)
+				.query(BigDecimal.class).optional();
 	}
 
 	public List<RepairPriceItem> pricesForModel(long modelId) {
