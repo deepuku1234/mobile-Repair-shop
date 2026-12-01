@@ -21,7 +21,7 @@ COPY mobile-shop-repair/mobile-shop-repair/src ./src
 # The UI built in stage 1 becomes the static files Spring Boot serves.
 COPY --from=ui /ui/dist ./src/main/resources/static
 # -DskipUi=true: the UI is already built above, so Maven does not need Node.
-RUN mvn -B -DskipTests -DskipUi=true package
+RUN mvn -B -Dmaven.test.skip=true -DskipUi=true package
 
 # ---- 3. run ----
 FROM eclipse-temurin:17-jre
