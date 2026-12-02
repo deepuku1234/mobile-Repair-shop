@@ -17,6 +17,10 @@ RUN npm run build
 FROM maven:3.9-eclipse-temurin-17 AS build
 WORKDIR /app
 COPY mobile-shop-repair/mobile-shop-repair/pom.xml .
+# Download the Maven dependencies in their own layer, so they are cached until pom.xml changes.
+# Without this, every code change downloads all of them again. "|| true": if some plugin is
+# missed here, the package step below simply downloads it.
+RUN mvn -B -q -DskipUi=true dependency:go-offline || true
 COPY mobile-shop-repair/mobile-shop-repair/src ./src
 # The UI built in stage 1 becomes the static files Spring Boot serves.
 COPY --from=ui /ui/dist ./src/main/resources/static
@@ -30,5 +34,8 @@ RUN useradd --system --create-home appuser
 COPY --from=build /app/target/*.jar app.jar
 USER appuser
 EXPOSE 8080
-# Keep the heap inside Render's small free-tier memory limit.
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=70", "-jar", "app.jar"]
+# Tuned for Render's free tier (512 MB memory, a small share of one CPU):
+#  - MaxRAMPercentage=60 leaves room for non-heap memory, so the container is not killed.
+#  - SerialGC and smaller thread stacks use less memory than the defaults.
+#  - TieredStopAtLevel=1 compiles less while starting, so the app opens its port sooner.
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=60", "-XX:+UseSerialGC", "-Xss512k", "-XX:TieredStopAtLevel=1", "-jar", "app.jar"]
