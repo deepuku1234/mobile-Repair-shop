@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { api, send } from '../api.js';
 import { FlashProvider, useFlash } from '../Flash.jsx';
 import { GRADE_LABELS, price } from '../format.js';
@@ -42,18 +42,16 @@ function ShopContent() {
   const [lookupResult, setLookupResult] = useState(null);
   const enquiryRef = useRef(null);
   const resultRef = useRef(null);
-  const sellRef = useRef(null);
   const { hash } = useLocation();
+  const navigate = useNavigate();
 
-  // "Sell your phone" on the home page links to /shop#sell: go straight to the sell form.
-  // Wait until the phone list has loaded, otherwise it pushes the form down after we scrolled.
-  const scrolledToSell = useRef(false);
-  useEffect(() => {
-    if (hash === '#sell' && phones !== null && !scrolledToSell.current) {
-      scrolledToSell.current = true;
-      requestAnimationFrame(() => sellRef.current?.scrollIntoView({ block: 'start' }));
-    }
-  }, [hash, phones]);
+  // One thing at a time: /shop shows the phones for sale, /shop#sell only the sell form
+  // ("Sell your dead or broken phone" on the home page links there). The switch at the top changes view.
+  const selling = hash === '#sell';
+  function show(view) {
+    navigate(view === 'sell' ? '/shop#sell' : '/shop', { replace: true });
+    window.scrollTo(0, 0);
+  }
 
   const loadCatalogue = useCallback(async () => {
     const params = new URLSearchParams();
@@ -68,9 +66,10 @@ function ShopContent() {
   }, [q, maxPrice, say]);
 
   useEffect(() => {
+    if (selling) return undefined; // the phone list is not shown while selling
     const t = setTimeout(loadCatalogue, 300);
     return () => clearTimeout(t);
-  }, [loadCatalogue]);
+  }, [loadCatalogue, selling]);
 
   function openEnquiry(phone) {
     setEnquiry({ phone, name: '', phoneNo: '', message: '' });
@@ -150,6 +149,13 @@ function ShopContent() {
 
   return (
     <>
+      <div className="view-switch" role="group" aria-label="Buy or sell">
+        <button type="button" aria-pressed={!selling} onClick={() => show('buy')}>Buy a phone</button>
+        <button type="button" aria-pressed={selling} onClick={() => show('sell')}>Sell your phone</button>
+      </div>
+
+      {!selling && (
+      <>
       <section className="card" aria-label="Phones for sale">
         <h2>Second-hand phones for sale</h2>
         <p>Every phone is checked by our technicians. Send an enquiry and we will contact you to arrange a visit.</p>
@@ -189,8 +195,12 @@ function ShopContent() {
           </form>
         </section>
       )}
+      </>
+      )}
 
-      <section className="card" aria-label="Sell your phone" id="sell" ref={sellRef}>
+      {selling && (
+      <>
+      <section className="card" aria-label="Sell your phone" id="sell">
         <h2>Sell your phone to us</h2>
         <p>
           Tell us about your phone and the price you want. We will review it and make an offer.
@@ -247,6 +257,8 @@ function ShopContent() {
         </form>
         <div aria-live="polite">{lookupResult && <RequestStatus r={lookupResult} />}</div>
       </section>
+      </>
+      )}
     </>
   );
 }

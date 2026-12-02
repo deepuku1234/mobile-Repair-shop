@@ -374,6 +374,11 @@ fieldset.plain > legend { font-size: .95rem; font-weight: 700; padding: 0; margi
 .bring ul { margin: 0; padding-left: 1.2rem; display: grid; gap: .3rem; font-size: .92rem; }
 
 /* ---------- second-hand phone shop ---------- */
+/* Buy / Sell switch at the top of the shop page: only the chosen view is shown. */
+.view-switch { display: grid; grid-template-columns: 1fr 1fr; gap: .25rem; padding: .25rem; margin-bottom: 1rem; background: #e4e4e7; border-radius: 12px; }
+.view-switch button { background: transparent; color: var(--ink); box-shadow: none; border-radius: 9px; font-weight: 600; }
+.view-switch button:hover { background: rgba(255, 255, 255, .6); }
+.view-switch button[aria-pressed="true"] { background: var(--surface); color: var(--brand-700); box-shadow: var(--shadow-sm); }
 .phone-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 1rem; }
 .phone { border: 1px solid var(--line); border-radius: var(--radius); padding: .8rem; display: flex; flex-direction: column; gap: .45rem; background: var(--surface); box-shadow: var(--shadow-sm); transition: box-shadow .2s, transform .2s; }
 .phone:hover { box-shadow: var(--shadow); }
@@ -414,12 +419,9 @@ fieldset.plain > legend { font-size: .95rem; font-weight: 700; padding: 0; margi
 /* Home sections under the hero. */
 .home-block { margin-bottom: 1.5rem; }
 .home-block h2 { font-size: 1.3rem; margin: 0 0 .75rem; }
-.brand-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; }
-.brand-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .35rem; min-height: 76px; padding: .6rem .4rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink); text-decoration: none; font-weight: 600; font-size: .92rem; text-align: center; overflow-wrap: anywhere; transition: border-color .15s, box-shadow .15s; }
-.brand-tile svg { color: var(--muted); }
-.brand-tile:hover { border-color: var(--brand-600); box-shadow: var(--shadow-sm); }
-.brand-tile:hover svg { color: var(--brand-700); }
 .service-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: .6rem; }
+/* Three cards on a phone: the repair card spans the full row, buy and sell share the next one. */
+.service-grid > .service-card:first-child { grid-column: 1 / -1; }
 .service-card { display: flex; flex-direction: column; gap: .2rem; padding: .85rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-sm); color: var(--ink); text-decoration: none; transition: border-color .15s, box-shadow .15s; }
 .service-card:hover { border-color: var(--brand-600); box-shadow: var(--shadow); }
 .service-icon { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 12px; background: var(--brand-50); color: var(--brand-700); margin-bottom: .35rem; }
@@ -503,8 +505,8 @@ section.card, .action-card { animation: rise .25s ease-out both; }
   .hero-cta { width: auto; justify-self: start; }
   .hero-points { text-align: left; }
   .hero .status-pill { margin: .75rem 0 0; }
-  .brand-grid { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
-  .service-grid { grid-template-columns: repeat(4, 1fr); }
+  .service-grid { grid-template-columns: repeat(3, 1fr); }
+  .service-grid > .service-card:first-child { grid-column: auto; }
   .why-list { grid-template-columns: repeat(3, 1fr); }
   .other-repairs { flex-direction: row; align-items: center; justify-content: space-between; }
   .progress-head { margin: -1.25rem -1.5rem .9rem; padding: .9rem 1.5rem; }

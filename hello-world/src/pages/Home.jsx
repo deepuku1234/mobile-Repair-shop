@@ -1,24 +1,20 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
-import { hhmm, price, GRADE_LABELS } from '../format.js';
-import { describeDays, isOpenNow, useShopInfo } from '../shopInfo.js';
+import { price, GRADE_LABELS } from '../format.js';
+import { time12 } from '../booking/dates.js';
+import { describeDays, useShopInfo } from '../shopInfo.js';
 import { PublicPage, WhatsAppButton, telHref } from '../components/Public.jsx';
 import HeroPhones from '../components/HeroPhones.jsx';
 import {
   ArrowRightIcon, BagIcon, BellIcon, ClockIcon, MapPinIcon, PhoneIcon, RupeeIcon, ShieldCheckIcon,
-  SmartphoneIcon, TagIcon, WrenchIcon,
+  TagIcon, WrenchIcon,
 } from '../components/Icons.jsx';
 
-/** Shown until the price list loads, or when it is empty. */
-const DEFAULT_BRANDS = ['Apple', 'Samsung', 'Redmi', 'Vivo', 'Oppo', 'Motorola'];
-const MAX_BRANDS = 12;
-
 const SERVICES = [
-  { to: '/book', Icon: SmartphoneIcon, title: 'Display replacement', text: 'Cracked or dead screen, lines, touch not working.' },
   { to: '/book', Icon: WrenchIcon, title: 'Mobile repair', text: 'Battery, charging, speaker, camera and more.' },
   { to: '/shop', Icon: BagIcon, title: 'Buy a phone', text: 'Checked second-hand phones.', cta: 'See phones' },
-  { to: '/shop#sell', Icon: TagIcon, title: 'Sell your phone', text: 'Get an offer from the shop.', cta: 'Get an offer' },
+  { to: '/shop#sell', Icon: TagIcon, title: 'Sell your dead or broken phone', text: 'Not working or badly damaged? Get an offer from the shop.', cta: 'Get an offer' },
 ];
 
 const REASONS = [
@@ -27,31 +23,15 @@ const REASONS = [
   { Icon: BellIcon, text: 'Repair status updates on WhatsApp' },
 ];
 
-/** The customer home page: display repair first, then brands, services, reasons and contact. */
+/** The customer home page: display repair first, then services, reasons and contact. */
 export default function Home() {
   const shop = useShopInfo();
-  const [brands, setBrands] = useState(DEFAULT_BRANDS);
   const [phones, setPhones] = useState(null);
-  const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
     api('/api/public/used-phones').then(list => setPhones(list.slice(0, 3))).catch(() => setPhones([]));
-    // The brands in the shop's own price list, so tapping one always finds models.
-    api('/api/public/repair-prices/models')
-      .then(models => {
-        const found = [...new Set(models.map(m => m.brand))];
-        if (found.length) setBrands(found.slice(0, MAX_BRANDS));
-      })
-      .catch(() => {});
   }, []);
 
-  // Keep "Open now / Closed" right if the page stays open across opening or closing time.
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 60_000);
-    return () => clearInterval(t);
-  }, []);
-
-  const open = isOpenNow(shop, now);
   const days = describeDays(shop.days);
 
   return (
@@ -65,24 +45,6 @@ export default function Home() {
           Replace my display <ArrowRightIcon />
         </Link>
         <p className="hero-points">Easy booking &middot; Price before you book &middot; Quality checked</p>
-        {open !== null && (
-          <p className={`status-pill ${open ? 'is-open' : 'is-closed'}`}>
-            <span className="dot" aria-hidden="true" />
-            {open ? `Open now, until ${hhmm(shop.close)}` : 'Closed now'}
-          </p>
-        )}
-      </section>
-
-      <section className="home-block" aria-labelledby="brands-title">
-        <h2 id="brands-title">Choose your phone brand</h2>
-        <div className="brand-grid">
-          {brands.map(b => (
-            <Link key={b} to={`/book?brand=${encodeURIComponent(b)}`} className="brand-tile">
-              <SmartphoneIcon width={22} height={22} />
-              <span>{b}</span>
-            </Link>
-          ))}
-        </div>
       </section>
 
       <section className="home-block" aria-labelledby="services-title">
@@ -142,7 +104,7 @@ export default function Home() {
         <h2>Visit or contact us</h2>
         <ul className="contact-list">
           {shop.open && (
-            <li><ClockIcon /> <span>{days}<br /><strong>{hhmm(shop.open)} to {hhmm(shop.close)}</strong></span></li>
+            <li><ClockIcon /> <span>{days}<br /><strong>{time12(shop.open)} to {time12(shop.close)} IST</strong></span></li>
           )}
           {shop.address && <li><MapPinIcon /> <span>{shop.address}</span></li>}
           {shop.phone && <li><PhoneIcon /> <span>{shop.phone}</span></li>}

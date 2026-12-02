@@ -1,7 +1,7 @@
 import { Link, NavLink } from 'react-router-dom';
 import { useShopInfo, describeDays } from '../shopInfo.js';
 import { waLink } from '../whatsapp.js';
-import { hhmm } from '../format.js';
+import { time12 } from '../booking/dates.js';
 import Logo from './Logo.jsx';
 import { BagIcon, ChatIcon, ClipboardIcon, HomeIcon, PhoneIcon, MapPinIcon } from './Icons.jsx';
 
@@ -61,7 +61,7 @@ export function PublicFooter() {
       <div className="footer-inner">
         <Logo name={shop.name} size={28} />
         {shop.address && <p><MapPinIcon width={16} height={16} /> {shop.address}</p>}
-        {shop.open && <p>Open {days}, {hhmm(shop.open)} to {hhmm(shop.close)}</p>}
+        {shop.open && <p>Open {days}, {time12(shop.open)} to {time12(shop.close)} IST</p>}
         {shop.phone && <p><PhoneIcon width={16} height={16} /> <a href={telHref(shop)}>{shop.phone}</a></p>}
         <p className="footer-staff">
           <Link to="/cancel">Cancel a booking</Link>

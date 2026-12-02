@@ -10,8 +10,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 /** Opening hours and rules for customer appointments (app.booking.*). */
 @ConfigurationProperties(prefix = "app.booking")
 public record BookingProperties(
-		@DefaultValue("09:00") String open,
-		@DefaultValue("18:00") String close,
+		@DefaultValue("08:00") String open,
+		@DefaultValue("20:00") String close,
 		@DefaultValue("30") int slotMinutes,
 		@DefaultValue("MONDAY,TUESDAY,WEDNESDAY,THURSDAY,FRIDAY,SATURDAY") Set<DayOfWeek> days,
 		@DefaultValue("30") int maxDaysAhead,
