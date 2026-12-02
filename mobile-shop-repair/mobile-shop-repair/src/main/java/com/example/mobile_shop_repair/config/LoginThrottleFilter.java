@@ -17,15 +17,19 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 /**
- * Slows down password guessing on the sign-in endpoint. Counts every attempt (not only failures) per
- * client address, and per client address and username, so one person guessing cannot lock out a
- * colleague signing in from somewhere else.
+ * Slows down password guessing on the sign-in endpoint, counting every attempt (not only failures).
+ *
+ * <p>The main limit is per username, independent of the caller's address: behind a CDN or proxy the
+ * client address can change from request to request (so an address-only limit never trips), and the
+ * point is to protect each account. A looser per-address limit is a secondary guard for one client
+ * hammering many usernames. The client address is only as trustworthy as the proxy setup
+ * (server.forward-headers-strategy); the per-username limit does not depend on it.
  */
 public class LoginThrottleFilter extends OncePerRequestFilter {
 
 	static final String LOGIN_PATH = "/api/login";
 	static final int MAX_PER_ADDRESS = 30;
-	static final int MAX_PER_ADDRESS_AND_USER = 8;
+	static final int MAX_PER_USER = 8;
 	static final Duration WINDOW = Duration.ofMinutes(15);
 
 	private final RateLimiter limiter;
@@ -48,8 +52,9 @@ public class LoginThrottleFilter extends OncePerRequestFilter {
 		if (user.length() > 100) {
 			user = user.substring(0, 100);
 		}
-		boolean allowed = limiter.tryAcquire("login-ip:" + address, MAX_PER_ADDRESS, WINDOW)
-				&& limiter.tryAcquire("login-user:" + address + ":" + user, MAX_PER_ADDRESS_AND_USER, WINDOW);
+		// Per username first: this is the real protection and does not depend on the client address.
+		boolean allowed = limiter.tryAcquire("login-user:" + user, MAX_PER_USER, WINDOW)
+				&& limiter.tryAcquire("login-ip:" + address, MAX_PER_ADDRESS, WINDOW);
 		if (!allowed) {
 			response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
 			response.setHeader("Retry-After", String.valueOf(WINDOW.toSeconds()));

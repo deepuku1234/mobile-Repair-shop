@@ -185,6 +185,10 @@ input, select, fieldset { scroll-margin-top: calc(var(--nav-h) + 2.25rem); }
 .dialog-head .icon-button { flex: 0 0 auto; margin-right: -.5rem; }
 .dialog-panel p { margin: 0; }
 .dialog-actions { flex-direction: row-reverse; margin-top: .25rem; }
+/* The 6-digit code box: big, centred, with space between the digits so each one is easy to check. */
+.otp-input { text-align: center; font-size: 1.75rem; font-weight: 600; letter-spacing: .5em; padding-left: calc(.75rem + .5em); font-variant-numeric: tabular-nums; }
+.otp-resend { display: flex; align-items: center; justify-content: flex-start; }
+.dialog-panel .muted { font-size: .9rem; }
 
 /* ---------- tables ---------- */
 table { width: 100%; border-collapse: collapse; font-size: .9rem; }

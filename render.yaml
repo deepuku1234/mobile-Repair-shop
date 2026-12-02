@@ -44,3 +44,11 @@ services:
         value: ""
       - key: APP_WHATSAPP_CANCELLATION_TEMPLATE
         value: ""
+      # WhatsApp verification codes for booking and cancelling (see app.otp.* in application.properties).
+      # APP_OTP_REQUIRED is NOT set here on purpose: it is switched on in the Render dashboard (Environment)
+      # once the OTP campaign works. While it is off, booking and cancelling work as before.
+      - key: APP_OTP_TEMPLATE
+        value: booking_otp_campaign
+      # Render invents a long random value once and keeps it; it signs the codes and tokens.
+      - key: APP_OTP_SECRET
+        generateValue: true

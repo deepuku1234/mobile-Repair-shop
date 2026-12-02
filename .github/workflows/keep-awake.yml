@@ -1,0 +1,54 @@
+# Keeps the Render free web service awake so customers never hit the ~1-minute cold start.
+#
+# Render spins a free service down after 15 minutes without an inbound request. This workflow sends one
+# request every 10 minutes, around the clock, which resets that timer so the app stays up 24/7.
+#
+# It pings /api/public/ping ON PURPOSE: that endpoint does NOT touch the database, so Render stays awake
+# while Neon is still free to auto-suspend. Pinging a database-backed URL instead would keep Neon awake
+# too and burn through its free compute budget. Do not change the path to /health or a booking endpoint.
+#
+# Setup: set the APP_URL repository variable (Settings > Secrets and variables > Actions > Variables) to
+# the service's base URL, e.g. https://mobile-repair-shop-5z3r.onrender.com. If it is not set, the URL
+# below is used. GitHub only runs scheduled workflows from the repository's DEFAULT branch.
+#
+# Note: GitHub's scheduler can start a run a few minutes late under load, so 10 minutes leaves a safety
+# margin under Render's 15-minute idle limit. A dedicated pinger (cron-job.org, UptimeRobot) is steadier;
+# this keeps everything in one place with no extra account.
+name: Keep awake
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"   # every 10 minutes, 24/7
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: keep-awake
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping the health check (no database)
+        env:
+          BASE_URL: ${{ vars.APP_URL || 'https://mobile-repair-shop-5z3r.onrender.com' }}
+        run: |
+          url="${BASE_URL%/}/api/public/ping"
+          echo "Pinging $url"
+          # Up to 3 tries, allowing ~90s for a cold start if the service had slipped to sleep.
+          for attempt in 1 2 3; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 90 "$url" || echo 000)
+            echo "attempt $attempt -> HTTP $code"
+            if [ "$code" = "200" ]; then
+              echo "Service is awake."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::warning::Ping did not return 200 after 3 attempts (last code $code)."
+          # Do not fail the workflow: a transient blip should not spam failure emails. The next run retries.
+          exit 0

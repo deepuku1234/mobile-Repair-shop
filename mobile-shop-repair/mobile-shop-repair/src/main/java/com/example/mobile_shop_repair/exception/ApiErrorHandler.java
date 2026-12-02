@@ -37,6 +37,11 @@ public class ApiErrorHandler {
 		return error(HttpStatus.TOO_MANY_REQUESTS, e.getMessage());
 	}
 
+	@ExceptionHandler(ServiceUnavailableException.class)
+	public ResponseEntity<Map<String, String>> unavailable(ServiceUnavailableException e) {
+		return error(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());
+	}
+
 	@ExceptionHandler(DataIntegrityViolationException.class)
 	public ResponseEntity<Map<String, String>> conflict(DataIntegrityViolationException e) {
 		return error(HttpStatus.CONFLICT, "Value already exists or the record is in use");

@@ -41,11 +41,13 @@ public class AppointmentService {
 	private final RateLimiter rateLimiter;
 	private final WhatsAppProperties whatsApp;
 	private final RepairPriceRepository prices;
+	private final OtpService otp;
 
 	public AppointmentService(AppointmentRepository appointments, RepairJobService jobs,
 			BookingProperties props, RateLimiter rateLimiter, WhatsAppProperties whatsApp,
-			RepairPriceRepository prices) {
+			RepairPriceRepository prices, OtpService otp) {
 		this.prices = prices;
+		this.otp = otp;
 		this.appointments = appointments;
 		this.jobs = jobs;
 		this.props = props;
@@ -59,7 +61,7 @@ public class AppointmentService {
 		LocalDate today = LocalDate.now();
 		List<String> days = props.days().stream().sorted().map(Enum::name).toList();
 		return new BookingInfo(props.open(), props.close(), props.slotMinutes(), days,
-				today, today.plusDays(props.maxDaysAhead()), whatsApp.ready());
+				today, today.plusDays(props.maxDaysAhead()), whatsApp.ready(), otp.isRequired());
 	}
 
 	public List<SlotInfo> slots(LocalDate date) {
@@ -87,6 +89,8 @@ public class AppointmentService {
 		String name = Validation.required(r.customerName(), "name", 100);
 		String phone = Validation.required(r.phone(), "phone", 30);
 		String phoneKey = phoneKey(phone);
+		// When verification is on, the visitor must have entered the WhatsApp code for THIS number.
+		otp.requireVerified(r.otpToken(), phone, OtpService.BOOK);
 		String brand = Validation.required(r.deviceBrand(), "device brand", 50);
 		String model = Validation.required(r.deviceModel(), "device model", 80);
 		String issue = Validation.required(r.issue(), "issue", 500);
@@ -118,14 +122,23 @@ public class AppointmentService {
 		return get(id);
 	}
 
-	/** Customer cancellation: requires the booking reference and the phone number used to book. */
+	/** Cancellation without a verification token (used while verification is off, and by tests). */
 	public Appointment cancelByCustomer(Long id, String phone, String clientKey) {
+		return cancelByCustomer(id, phone, null, clientKey);
+	}
+
+	/**
+	 * Customer cancellation: requires the booking reference and the phone number used to book, and, when
+	 * verification is on, a token proving the customer owns that number (booking numbers are easy to guess).
+	 */
+	public Appointment cancelByCustomer(Long id, String phone, String otpToken, String clientKey) {
 		if (!rateLimiter.tryAcquire("cancel:" + clientKey, MAX_BOOKINGS_PER_IP_PER_HOUR, Duration.ofHours(1))) {
 			throw new TooManyRequestsException("Too many attempts. Please try again later.");
 		}
 		if (id == null || phone == null || phone.isBlank()) {
 			throw new BadRequestException("Booking reference and phone number are required");
 		}
+		otp.requireVerified(otpToken, phone, OtpService.CANCEL);
 		Appointment a = appointments.findById(id)
 				.filter(x -> phoneKey(x.phone()).equals(phoneKey(phone)))
 				.orElseThrow(() -> new NotFoundException("No booking found for that reference and phone number"));

@@ -13,6 +13,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 		// application-local.properties (real keys and passwords) is on the classpath on a developer machine and
 		// cannot be switched off from here, so every setting the tests depend on is pinned below.
 		"app.admin.password=TestAdminPass1",
+		// Verification codes are off for the general tests, even if a developer switched them on locally.
+		"app.otp.required=false",
 		"app.whatsapp.enabled=true",
 		"app.whatsapp.provider=aisensy",
 		"app.whatsapp.api-key=test-key",

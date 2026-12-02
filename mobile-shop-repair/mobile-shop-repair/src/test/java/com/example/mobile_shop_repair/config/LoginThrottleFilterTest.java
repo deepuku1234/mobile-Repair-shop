@@ -23,32 +23,40 @@ class LoginThrottleFilterTest {
 	}
 
 	@Test
-	void blocksRepeatedAttemptsForOneUserFromOneAddress() throws Exception {
-		for (int i = 0; i < LoginThrottleFilter.MAX_PER_ADDRESS_AND_USER; i++) {
+	void blocksRepeatedAttemptsForOneUser() throws Exception {
+		for (int i = 0; i < LoginThrottleFilter.MAX_PER_USER; i++) {
 			assertThat(signIn("10.0.0.1", "admin")).isEqualTo(200);
 		}
 		assertThat(signIn("10.0.0.1", "admin")).isEqualTo(429);
 	}
 
 	@Test
+	void theUserLimitHoldsEvenWhenTheClientAddressKeepsChanging() throws Exception {
+		// Behind a CDN the forwarded address can differ on every request; the account must still be protected.
+		for (int i = 0; i < LoginThrottleFilter.MAX_PER_USER; i++) {
+			assertThat(signIn("10.0.0." + i, "admin")).isEqualTo(200);
+		}
+		assertThat(signIn("10.0.99.99", "admin")).isEqualTo(429);
+	}
+
+	@Test
 	void usernameCaseDoesNotBypassTheLimit() throws Exception {
-		for (int i = 0; i < LoginThrottleFilter.MAX_PER_ADDRESS_AND_USER; i++) {
-			signIn("10.0.0.2", "Admin");
+		for (int i = 0; i < LoginThrottleFilter.MAX_PER_USER; i++) {
+			signIn("10.0.1." + i, "Admin");
 		}
-		assertThat(signIn("10.0.0.2", "ADMIN")).isEqualTo(429);
+		assertThat(signIn("10.0.1.200", "ADMIN")).isEqualTo(429);
 	}
 
 	@Test
-	void otherUsersAndAddressesAreNotLockedOut() throws Exception {
-		for (int i = 0; i < LoginThrottleFilter.MAX_PER_ADDRESS_AND_USER + 2; i++) {
-			signIn("10.0.0.3", "admin");
+	void otherUsersAreNotLockedOut() throws Exception {
+		for (int i = 0; i < LoginThrottleFilter.MAX_PER_USER + 2; i++) {
+			signIn("10.0.2." + i, "admin");
 		}
-		assertThat(signIn("10.0.0.3", "technician")).isEqualTo(200);
-		assertThat(signIn("10.0.0.4", "admin")).isEqualTo(200);
+		assertThat(signIn("10.0.2.250", "technician")).isEqualTo(200);
 	}
 
 	@Test
-	void anAddressTryingManyUsernamesIsBlocked() throws Exception {
+	void oneAddressTryingManyUsernamesIsBlocked() throws Exception {
 		int status = 200;
 		for (int i = 0; i <= LoginThrottleFilter.MAX_PER_ADDRESS; i++) {
 			status = signIn("10.0.0.5", "user" + i);

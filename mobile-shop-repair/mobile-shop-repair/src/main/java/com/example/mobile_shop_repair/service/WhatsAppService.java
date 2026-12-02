@@ -121,6 +121,126 @@ public class WhatsAppService {
 		}
 	}
 
+	/* ---------- verification codes ---------- */
+
+	/** True when a verification code can be sent: WhatsApp is switched on and the code campaign is named. */
+	public boolean canSendOtp(String campaign) {
+		return props.ready() && campaign != null && !campaign.isBlank();
+	}
+
+	/**
+	 * Sends a verification code and waits for the provider's answer, so the caller knows straight away if it
+	 * was refused (a wrong key or campaign, for example) and can tell the person. Unlike the other messages
+	 * this one is not sent in the background and is not retried: a code is only useful for a few minutes, and
+	 * the person can tap "Resend". The code is never logged, and never written to the message record.
+	 *
+	 * <p>The campaign must use an Authentication template with a copy-code button. Such a template needs the
+	 * code twice: as the message variable {{1}} and as the button's parameter. The request below is the shape
+	 * AiSensy's "Test Campaign" produces for it.
+	 *
+	 * @throws IllegalStateException if the provider did not accept the message
+	 */
+	public void sendOtp(String phone, String userName, String code, String campaign) {
+		String to = toInternational(phone);
+		if (to == null) {
+			throw new IllegalArgumentException("The phone number is not usable");
+		}
+		Integer httpStatus = null;
+		String body = null;
+		String error = null;
+		boolean accepted = false;
+		try {
+			ResponseEntity<String> res = props.isAisensy()
+					? otpViaAisensy(to, userName, code, campaign)
+					: otpViaMeta(to, code, campaign);
+			httpStatus = res.getStatusCode().value();
+			body = res.getBody();
+			accepted = !providerRejected(body);
+			if (!accepted) {
+				error = "The provider answered OK but reported a failure";
+			}
+		}
+		catch (RestClientResponseException e) {
+			httpStatus = e.getStatusCode().value();
+			body = e.getResponseBodyAsString();
+			error = "HTTP " + httpStatus;
+		}
+		catch (Exception e) {
+			error = e.getClass().getSimpleName() + ": " + e.getMessage();
+		}
+		record(new WhatsAppMessage(null, props.provider(), campaign, "OTP", to, accepted ? "SENT" : "FAILED",
+				1, httpStatus, shorten(body, 1000), shorten(error, 500), null));
+		if (accepted) {
+			log.info("WhatsApp verification code accepted by {} for number ending {}", props.provider(), last4(to));
+			return;
+		}
+		log.warn("WhatsApp verification code via {} to number ending {} FAILED: {} {}",
+				props.provider(), last4(to), error, shorten(body, 200));
+		throw new IllegalStateException(error);
+	}
+
+	/** {"type":"text","text":"123456"} with the keys always in this order (Map.of would shuffle them per run). */
+	private static Map<String, Object> textParameter(String value) {
+		Map<String, Object> parameter = new LinkedHashMap<>();
+		parameter.put("type", "text");
+		parameter.put("text", value);
+		return parameter;
+	}
+
+	private ResponseEntity<String> otpViaAisensy(String to, String userName, String code, String campaign) {
+		Map<String, Object> button = new LinkedHashMap<>();
+		button.put("type", "button");
+		button.put("sub_type", "url");
+		button.put("index", 0);
+		button.put("parameters", List.of(textParameter(code)));
+
+		Map<String, Object> body = new LinkedHashMap<>();
+		body.put("apiKey", props.apiKey());
+		body.put("campaignName", campaign);
+		body.put("destination", "+" + to);
+		body.put("userName", userName == null || userName.isBlank() ? "Customer" : shorten(userName.trim(), 100));
+		body.put("templateParams", List.of(code));
+		body.put("source", "OTP");
+		body.put("media", Map.of());
+		body.put("buttons", List.of(button));
+		body.put("carouselCards", List.of());
+		body.put("location", Map.of());
+		body.put("attributes", Map.of());
+		body.put("paramsFallbackValue", Map.of("FirstName", "user"));
+		return client.post()
+				.uri(AISENSY_PATH)
+				.contentType(MediaType.APPLICATION_JSON)
+				.body(body)
+				.retrieve()
+				.toEntity(String.class);
+	}
+
+	private ResponseEntity<String> otpViaMeta(String to, String code, String template) {
+		Map<String, Object> bodyComponent = new LinkedHashMap<>();
+		bodyComponent.put("type", "body");
+		bodyComponent.put("parameters", List.of(textParameter(code)));
+		Map<String, Object> buttonComponent = new LinkedHashMap<>();
+		buttonComponent.put("type", "button");
+		buttonComponent.put("sub_type", "url");
+		buttonComponent.put("index", "0");
+		buttonComponent.put("parameters", List.of(textParameter(code)));
+		Map<String, Object> templateBody = new LinkedHashMap<>();
+		templateBody.put("name", template);
+		templateBody.put("language", Map.of("code", props.languageCode()));
+		templateBody.put("components", List.of(bodyComponent, buttonComponent));
+		return client.post()
+				.uri("/{version}/{id}/messages", props.apiVersion(), props.phoneNumberId())
+				.header("Authorization", "Bearer " + props.accessToken())
+				.contentType(MediaType.APPLICATION_JSON)
+				.body(Map.of(
+						"messaging_product", "whatsapp",
+						"to", to,
+						"type", "template",
+						"template", templateBody))
+				.retrieve()
+				.toEntity(String.class);
+	}
+
 	private void staffAlert(String summary) {
 		if (props.staffPhone().isBlank()) {
 			return;

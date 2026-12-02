@@ -55,7 +55,7 @@ public class PublicBookingController {
 
 	@PostMapping("/appointments/cancel")
 	public Appointment cancel(@RequestBody CancelBookingRequest body, HttpServletRequest request) {
-		Appointment cancelled = service.cancelByCustomer(body.id(), body.phone(), request.getRemoteAddr());
+		Appointment cancelled = service.cancelByCustomer(body.id(), body.phone(), body.otpToken(), request.getRemoteAddr());
 		whatsApp.sendAppointmentCancelled(cancelled);
 		return cancelled;
 	}

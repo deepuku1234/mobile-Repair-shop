@@ -10,6 +10,7 @@ import DeviceStep from '../booking/DeviceStep.jsx';
 import IssueStep from '../booking/IssueStep.jsx';
 import TimeStep from '../booking/TimeStep.jsx';
 import { openDays, shortDate, time12 } from '../booking/dates.js';
+import { useOtp } from '../useOtp.jsx';
 import {
   forgetCustomer, forgetLastBooking, loadCustomer, loadLastBooking, saveCustomer, saveLastBooking,
 } from '../booking/remember.js';
@@ -43,6 +44,7 @@ function BookFlow() {
   const [booked, setBooked] = useState(null);
   const [busy, setBusy] = useState(false);
   const [customer, setCustomer] = useState(loadCustomer);
+  const otp = useOtp();
 
   const headingRef = useRef(null);
   const slotRequest = useRef(0);
@@ -127,10 +129,16 @@ function BookFlow() {
   async function submit({ name, phone, remember }) {
     setBusy(true);
     try {
+      // When the shop has verification switched on, prove the number is theirs with a WhatsApp code first.
+      let otpToken = null;
+      if (info?.otpRequired) {
+        otpToken = await otp.ask(phone, 'BOOK', name);
+        if (!otpToken) return; // they closed the code box: nothing is booked
+      }
       const a = await api('/api/public/appointments', send('POST', {
         customerName: name, phone,
         deviceBrand: device.brand, deviceModel: device.model, issue: issue.name.trim(),
-        date, time: slot,
+        date, time: slot, otpToken,
       }));
       if (remember) saveCustomer({ name, phone }); else forgetCustomer();
       setCustomer(remember ? { name, phone } : {});
@@ -140,6 +148,8 @@ function BookFlow() {
       window.scrollTo(0, 0);
     } catch (e) {
       say(e.message, false);
+      // The server no longer accepts the saved verification: ask for a fresh code next time.
+      if (/verif/i.test(e.message)) otp.forget();
       // The day or time was the problem: send the person back to pick another.
       if (/time|date|passed|closed|ahead/i.test(e.message)) { setSlot(''); setSlots(null); setStep(3); }
     } finally {
@@ -195,7 +205,9 @@ function BookFlow() {
       )}
 
       {/* The key makes a fresh booking reload the remembered number into this form. */}
-      <CancelCard key={booked ? booked.id : 'none'} />
+      <CancelCard key={booked ? booked.id : 'none'} otpRequired={Boolean(info?.otpRequired)} />
+
+      {otp.dialog}
     </>
   );
 }
@@ -248,8 +260,9 @@ function Summary({ step, device, issue, date, slot, onGo }) {
 }
 
 /** Cancel with the booking number and phone. Filled in automatically on the phone that made the booking. */
-function CancelCard() {
+function CancelCard({ otpRequired }) {
   const { say } = useFlash();
+  const otp = useOtp();
   const [form, setForm] = useState(() => {
     const last = loadLastBooking();
     return { id: last.id ? String(last.id) : '', phone: last.phone ?? '' };
@@ -261,13 +274,20 @@ function CancelCard() {
     if (!window.confirm(`Cancel booking ${form.id}?`)) return;
     setBusy(true);
     try {
+      // Booking numbers are easy to guess, so cancelling needs a WhatsApp code too when verification is on.
+      let otpToken = null;
+      if (otpRequired) {
+        otpToken = await otp.ask(form.phone, 'CANCEL', '');
+        if (!otpToken) return;
+      }
       const a = await api('/api/public/appointments/cancel',
-        send('POST', { id: Number(form.id), phone: form.phone }));
+        send('POST', { id: Number(form.id), phone: form.phone, otpToken }));
       say(`Booking ${a.id} for ${longDate(a.appointmentDate)} at ${hhmm(a.slotTime)} has been cancelled.`, true);
       forgetLastBooking();
       setForm({ id: '', phone: '' });
     } catch (e) {
       say(e.message, false);
+      if (/verif/i.test(e.message)) otp.forget();
     } finally {
       setBusy(false);
     }
@@ -287,6 +307,7 @@ function CancelCard() {
         </label>
         <button type="submit" className="secondary" disabled={busy}>Cancel booking</button>
       </form>
+      {otp.dialog}
     </section>
   );
 }

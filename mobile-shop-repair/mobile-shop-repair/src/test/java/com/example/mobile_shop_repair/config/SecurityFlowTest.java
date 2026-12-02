@@ -86,7 +86,7 @@ class SecurityFlowTest extends AbstractDatabaseTest {
 
 	@Test
 	void repeatedSignInAttemptsAreThrottled() throws Exception {
-		for (int i = 0; i < LoginThrottleFilter.MAX_PER_ADDRESS_AND_USER; i++) {
+		for (int i = 0; i < LoginThrottleFilter.MAX_PER_USER; i++) {
 			mvc.perform(signIn("someone-else", "wrong-" + i)).andExpect(status().isUnauthorized());
 		}
 		mvc.perform(signIn("someone-else", "wrong-again"))
