@@ -53,8 +53,10 @@ public class UserService implements UserDetailsService {
 	public AppUser create(String username, String password, String role) {
 		String name = Validation.required(username, "username", 50);
 		String normalizedRole = role == null ? "" : role.trim().toUpperCase();
-		if (!name.matches("[A-Za-z0-9_.-]{3,50}")) {
-			throw new BadRequestException("username must be 3-50 letters, digits, '.', '_' or '-'");
+		// Plain names ("ravi.k") and email addresses ("someone@gmail.com") are both allowed.
+		if (!name.matches("[A-Za-z0-9_.+@-]{3,50}")) {
+			throw new BadRequestException(
+					"username must be 3-50 characters: letters, digits, '.', '_', '-', or an email address");
 		}
 		if (password == null || password.length() < 8 || password.length() > 72) {
 			throw new BadRequestException("password must be 8-72 characters");
