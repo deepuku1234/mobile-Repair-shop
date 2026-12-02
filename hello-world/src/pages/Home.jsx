@@ -4,23 +4,45 @@ import { api } from '../api.js';
 import { hhmm, price, GRADE_LABELS } from '../format.js';
 import { describeDays, isOpenNow, useShopInfo } from '../shopInfo.js';
 import { PublicPage, WhatsAppButton, telHref } from '../components/Public.jsx';
-import { LogoMark } from '../components/Logo.jsx';
-import { ArrowRightIcon, BagIcon, ClockIcon, MapPinIcon, PhoneIcon, TagIcon, WrenchIcon } from '../components/Icons.jsx';
+import HeroPhones from '../components/HeroPhones.jsx';
+import {
+  ArrowRightIcon, BagIcon, BellIcon, ClockIcon, MapPinIcon, PhoneIcon, RupeeIcon, ShieldCheckIcon,
+  SmartphoneIcon, TagIcon, WrenchIcon,
+} from '../components/Icons.jsx';
 
-const ACTIONS = [
-  { to: '/book', Icon: WrenchIcon, title: 'Book a repair', text: 'Pick a time that suits you. See the price before you come.' },
-  { to: '/shop', Icon: BagIcon, title: 'Buy a phone', text: 'Checked second-hand phones with honest condition grades.' },
-  { to: '/shop#sell', Icon: TagIcon, title: 'Sell your phone', text: 'Tell us about it and get an offer from the shop.' },
+/** Shown until the price list loads, or when it is empty. */
+const DEFAULT_BRANDS = ['Apple', 'Samsung', 'Redmi', 'Vivo', 'Oppo', 'Motorola'];
+const MAX_BRANDS = 12;
+
+const SERVICES = [
+  { to: '/book', Icon: SmartphoneIcon, title: 'Display replacement', text: 'Cracked or dead screen, lines, touch not working.' },
+  { to: '/book', Icon: WrenchIcon, title: 'Mobile repair', text: 'Battery, charging, speaker, camera and more.' },
+  { to: '/shop', Icon: BagIcon, title: 'Buy a phone', text: 'Checked second-hand phones.', cta: 'See phones' },
+  { to: '/shop#sell', Icon: TagIcon, title: 'Sell your phone', text: 'Get an offer from the shop.', cta: 'Get an offer' },
 ];
 
-/** The customer home page: who the shop is, what you can do, and how to reach it. */
+const REASONS = [
+  { Icon: ShieldCheckIcon, text: 'Display quality inspection before handover' },
+  { Icon: RupeeIcon, text: 'See the repair price before you book' },
+  { Icon: BellIcon, text: 'Repair status updates on WhatsApp' },
+];
+
+/** The customer home page: display repair first, then brands, services, reasons and contact. */
 export default function Home() {
   const shop = useShopInfo();
+  const [brands, setBrands] = useState(DEFAULT_BRANDS);
   const [phones, setPhones] = useState(null);
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
     api('/api/public/used-phones').then(list => setPhones(list.slice(0, 3))).catch(() => setPhones([]));
+    // The brands in the shop's own price list, so tapping one always finds models.
+    api('/api/public/repair-prices/models')
+      .then(models => {
+        const found = [...new Set(models.map(m => m.brand))];
+        if (found.length) setBrands(found.slice(0, MAX_BRANDS));
+      })
+      .catch(() => {});
   }, []);
 
   // Keep "Open now / Closed" right if the page stays open across opening or closing time.
@@ -34,33 +56,63 @@ export default function Home() {
 
   return (
     <PublicPage width={960}>
-      <section className="hero">
-        <LogoMark size={56} />
-        <h1>{shop.name}</h1>
-        {shop.tagline && <p className="hero-tagline">{shop.tagline}</p>}
+      <section className="hero" aria-labelledby="hero-title">
+        <p className="hero-eyebrow">Professional display replacement</p>
+        <h1 id="hero-title">Broken screen?<span className="hero-accent">We&apos;ve got you.</span></h1>
+        <p className="hero-tagline">Quality display replacement for iPhone, Samsung, Redmi, Vivo, Oppo and more.</p>
+        <HeroPhones />
+        <Link to="/book" className="btn btn-primary btn-lg hero-cta">
+          Replace my display <ArrowRightIcon />
+        </Link>
+        <p className="hero-points">Easy booking &middot; Price before you book &middot; Quality checked</p>
         {open !== null && (
           <p className={`status-pill ${open ? 'is-open' : 'is-closed'}`}>
             <span className="dot" aria-hidden="true" />
             {open ? `Open now, until ${hhmm(shop.close)}` : 'Closed now'}
           </p>
         )}
-        <div className="hero-actions">
-          <Link to="/book" className="btn btn-primary btn-lg">Book a repair</Link>
-          <WhatsAppButton className="btn-lg" text={`Hi ${shop.name}, I have a question.`} />
+      </section>
+
+      <section className="home-block" aria-labelledby="brands-title">
+        <h2 id="brands-title">Choose your phone brand</h2>
+        <div className="brand-grid">
+          {brands.map(b => (
+            <Link key={b} to={`/book?brand=${encodeURIComponent(b)}`} className="brand-tile">
+              <SmartphoneIcon width={22} height={22} />
+              <span>{b}</span>
+            </Link>
+          ))}
         </div>
       </section>
 
-      <section className="action-grid" aria-label="What would you like to do?">
-        {ACTIONS.map(({ to, Icon, title, text }) => (
-          <Link key={title} to={to} className="action-card">
-            <span className="action-icon"><Icon width={26} height={26} /></span>
-            <span className="action-body">
-              <span className="action-title">{title}</span>
-              <span className="action-text">{text}</span>
-            </span>
-            <ArrowRightIcon className="action-arrow" />
-          </Link>
-        ))}
+      <section className="home-block" aria-labelledby="services-title">
+        <h2 id="services-title">What do you need today?</h2>
+        <div className="service-grid">
+          {SERVICES.map(({ to, Icon, title, text, cta = 'Book now' }) => (
+            <Link key={title} to={to} className="service-card">
+              <span className="service-icon"><Icon width={26} height={26} /></span>
+              <span className="service-title">{title}</span>
+              <span className="service-text">{text}</span>
+              <span className="service-cta">{cta} <ArrowRightIcon width={16} height={16} /></span>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      <section className="home-block" aria-labelledby="why-title">
+        <h2 id="why-title">Why choose {shop.name}?</h2>
+        <ul className="why-list">
+          {REASONS.map(({ Icon, text }) => (
+            <li key={text}><Icon width={20} height={20} /> <span>{text}</span></li>
+          ))}
+        </ul>
+        <Link to="/book" className="other-repairs">
+          <span>
+            <strong>Need other mobile repairs?</strong>
+            <span className="muted">Motherboard, battery, charging and other repair services.</span>
+          </span>
+          <span className="other-link">Explore all repair services <ArrowRightIcon width={16} height={16} /></span>
+        </Link>
       </section>
 
       {phones && phones.length > 0 && (

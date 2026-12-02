@@ -9,7 +9,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  */
 @ConfigurationProperties(prefix = "app.shop")
 public record ShopProperties(
-		@DefaultValue("Mobile Repair Shop") String name,
+		@DefaultValue("MMA") String name,
 		@DefaultValue("Fast phone repairs and checked second-hand phones") String tagline,
 		/** Number customers can call, as you want it shown, e.g. "+91 98765 43210". */
 		@DefaultValue("") String phone,

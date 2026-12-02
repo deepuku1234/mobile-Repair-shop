@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { api, send } from '../api.js';
 import { FlashProvider, useFlash } from '../Flash.jsx';
-import { hhmm, longDate, price } from '../format.js';
+import { price } from '../format.js';
 import { PublicPage } from '../components/Public.jsx';
 import { describeDays, useShopInfo } from '../shopInfo.js';
 import Confirmation from '../booking/Confirmation.jsx';
@@ -11,9 +12,7 @@ import IssueStep from '../booking/IssueStep.jsx';
 import TimeStep from '../booking/TimeStep.jsx';
 import { openDays, shortDate, time12 } from '../booking/dates.js';
 import { useOtp } from '../useOtp.jsx';
-import {
-  forgetCustomer, forgetLastBooking, loadCustomer, loadLastBooking, saveCustomer, saveLastBooking,
-} from '../booking/remember.js';
+import { forgetCustomer, loadCustomer, saveCustomer, saveLastBooking } from '../booking/remember.js';
 
 const STEPS = ['Phone', 'Problem', 'Time', 'You'];
 const TITLES = ['Which phone needs repair?', 'What is wrong with it?', 'Pick a day and time', 'Your details'];
@@ -45,6 +44,9 @@ function BookFlow() {
   const [busy, setBusy] = useState(false);
   const [customer, setCustomer] = useState(loadCustomer);
   const otp = useOtp();
+  // Brand tapped on the home page (/book?brand=Samsung): step 1 starts filtered to it.
+  const [params] = useSearchParams();
+  const startBrand = params.get('brand') ?? '';
 
   const headingRef = useRef(null);
   const slotRequest = useRef(0);
@@ -185,7 +187,7 @@ function BookFlow() {
 
           <Summary step={step} device={device} issue={issue} date={date} slot={slot} onGo={setStep} />
 
-          {step === 1 && <DeviceStep models={models} onPick={pickDevice} />}
+          {step === 1 && <DeviceStep models={models} onPick={pickDevice} initialBrand={startBrand} />}
           {step === 2 && device && (
             <IssueStep device={device} issues={issues} selected={issue} onSelect={setIssue}
               onNext={() => setStep(3)} onBack={() => setStep(1)} />
@@ -204,9 +206,7 @@ function BookFlow() {
         </section>
       )}
 
-      {/* The key makes a fresh booking reload the remembered number into this form. */}
-      <CancelCard key={booked ? booked.id : 'none'} otpRequired={Boolean(info?.otpRequired)} />
-
+      {/* Cancelling lives on its own page (/cancel) so people booking are not shown a cancel form. */}
       {otp.dialog}
     </>
   );
@@ -216,7 +216,10 @@ function BookFlow() {
 function Progress({ step }) {
   return (
     <div className="progress-wrap">
-      <p className="progress-text">Step {step} of {STEPS.length}</p>
+      <div className="progress-head">
+        <p className="progress-title">Book your repair</p>
+        <p className="progress-text">Step {step} of {STEPS.length}</p>
+      </div>
       <div className="progress" role="progressbar" aria-valuemin={1} aria-valuemax={STEPS.length}
         aria-valuenow={step} aria-label={`Step ${step} of ${STEPS.length}: ${STEPS[step - 1]}`}>
         <span style={{ width: `${(step / STEPS.length) * 100}%` }} />
@@ -259,55 +262,3 @@ function Summary({ step, device, issue, date, slot, onGo }) {
   );
 }
 
-/** Cancel with the booking number and phone. Filled in automatically on the phone that made the booking. */
-function CancelCard({ otpRequired }) {
-  const { say } = useFlash();
-  const otp = useOtp();
-  const [form, setForm] = useState(() => {
-    const last = loadLastBooking();
-    return { id: last.id ? String(last.id) : '', phone: last.phone ?? '' };
-  });
-  const [busy, setBusy] = useState(false);
-
-  async function cancelBooking(ev) {
-    ev.preventDefault();
-    if (!window.confirm(`Cancel booking ${form.id}?`)) return;
-    setBusy(true);
-    try {
-      // Booking numbers are easy to guess, so cancelling needs a WhatsApp code too when verification is on.
-      let otpToken = null;
-      if (otpRequired) {
-        otpToken = await otp.ask(form.phone, 'CANCEL', '');
-        if (!otpToken) return;
-      }
-      const a = await api('/api/public/appointments/cancel',
-        send('POST', { id: Number(form.id), phone: form.phone, otpToken }));
-      say(`Booking ${a.id} for ${longDate(a.appointmentDate)} at ${hhmm(a.slotTime)} has been cancelled.`, true);
-      forgetLastBooking();
-      setForm({ id: '', phone: '' });
-    } catch (e) {
-      say(e.message, false);
-      if (/verif/i.test(e.message)) otp.forget();
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <section className="card" aria-label="Cancel a booking">
-      <h2>Need to cancel?</h2>
-      <form className="inline" onSubmit={cancelBooking}>
-        <label>Booking number
-          <input type="number" inputMode="numeric" min="1" value={form.id} required
-            onChange={ev => setForm(f => ({ ...f, id: ev.target.value }))} />
-        </label>
-        <label>Phone number used to book
-          <input type="tel" inputMode="tel" value={form.phone} required
-            onChange={ev => setForm(f => ({ ...f, phone: ev.target.value }))} />
-        </label>
-        <button type="submit" className="secondary" disabled={busy}>Cancel booking</button>
-      </form>
-      {otp.dialog}
-    </section>
-  );
-}

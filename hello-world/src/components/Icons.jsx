@@ -67,3 +67,44 @@ export const CheckIcon = props => (
     <path d="M20 6 9 17l-5-5" />
   </svg>
 );
+
+export const HomeIcon = props => (
+  <svg {...base} {...props}>
+    <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" />
+  </svg>
+);
+
+export const ClipboardIcon = props => (
+  <svg {...base} {...props}>
+    <rect x="8" y="2" width="8" height="4" rx="1" />
+    <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+    <path d="M9 12h6M9 16h4" />
+  </svg>
+);
+
+export const SmartphoneIcon = props => (
+  <svg {...base} {...props}>
+    <rect x="6" y="2" width="12" height="20" rx="2.5" />
+    <path d="M11 18h2" />
+  </svg>
+);
+
+export const ShieldCheckIcon = props => (
+  <svg {...base} {...props}>
+    <path d="M12 22s8-3.5 8-10V5l-8-3-8 3v7c0 6.5 8 10 8 10z" />
+    <path d="m9 12 2 2 4-4" />
+  </svg>
+);
+
+export const BellIcon = props => (
+  <svg {...base} {...props}>
+    <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+    <path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" />
+  </svg>
+);
+
+export const RupeeIcon = props => (
+  <svg {...base} {...props}>
+    <path d="M6 3h12M6 8h12M6 13l8.5 8M6 13h3a5 5 0 0 0 0-10" />
+  </svg>
+);

@@ -35,7 +35,7 @@ public class SecurityConfig {
 				.requestMatchers("/login", "/error", "/api/login", "/api/logout").permitAll()
 				// The React app (hello-world): its HTML shell and built files are public. The pages
 				// are only a shell; every piece of data still comes from /api/**, which is protected.
-				.requestMatchers(HttpMethod.GET, "/", "/index.html", "/assets/**", "/book", "/shop",
+				.requestMatchers(HttpMethod.GET, "/", "/index.html", "/assets/**", "/book", "/cancel", "/shop",
 						"/staff", "/staff/*", "/invoice/*").permitAll()
 				// Public customer APIs (repair booking, second-hand phone shop)
 				.requestMatchers("/api/public/**").permitAll()

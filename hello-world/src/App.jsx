@@ -5,6 +5,7 @@ import Home from './pages/Home.jsx';
 import Login from './pages/Login.jsx';
 import Staff from './pages/Staff.jsx';
 import Book from './pages/Book.jsx';
+import Cancel from './pages/Cancel.jsx';
 import Shop from './pages/Shop.jsx';
 import Invoice from './pages/Invoice.jsx';
 
@@ -18,6 +19,7 @@ export default function App() {
       {/* Public customer pages */}
       <Route path="/" element={<Home />} />
       <Route path="/book" element={<Book />} />
+      <Route path="/cancel" element={<Cancel />} />
       <Route path="/shop" element={<Shop />} />
 
       {/* Staff (sign-in required; the data behind these pages is protected by the API) */}

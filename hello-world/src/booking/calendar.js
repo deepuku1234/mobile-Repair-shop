@@ -21,7 +21,7 @@ export function buildIcs({ id, shopName, address, date, time, minutes, summary, 
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Mobile Repair Shop//Booking//EN',
+    'PRODID:-//MMA//Booking//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     'BEGIN:VEVENT',

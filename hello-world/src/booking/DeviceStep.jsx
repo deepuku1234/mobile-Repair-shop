@@ -11,9 +11,9 @@ const MAX_RESULTS = 12;
  * models: null while loading, otherwise [{ id, brand, model }].
  * onPick receives { brand, model, modelId } (modelId is null for a phone typed in by hand).
  */
-export default function DeviceStep({ models, onPick }) {
+export default function DeviceStep({ models, onPick, initialBrand = '' }) {
   const [query, setQuery] = useState('');
-  const [brand, setBrand] = useState('');
+  const [brand, setBrand] = useState(initialBrand);
   const [manual, setManual] = useState(false);
   const [hand, setHand] = useState({ brand: '', model: '' });
   const [tried, setTried] = useState(false);

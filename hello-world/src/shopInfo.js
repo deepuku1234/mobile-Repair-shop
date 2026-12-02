@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from './api.js';
 
 /** Used until the server answers, or if it cannot be reached. */
-const FALLBACK = { name: 'Mobile Repair Shop', tagline: '', phone: null, phoneLink: null, whatsapp: null,
+const FALLBACK = { name: 'MMA', tagline: '', phone: null, phoneLink: null, whatsapp: null,
   defaultCountryCode: '91', address: null, mapUrl: null, open: null, close: null, days: [] };
 
 // One request for the whole visit: every page and button shares the same answer.
