@@ -14,8 +14,15 @@ import { openDays, shortDate, time12 } from '../booking/dates.js';
 import { useOtp } from '../useOtp.jsx';
 import { forgetCustomer, loadCustomer, saveCustomer, saveLastBooking } from '../booking/remember.js';
 
-const STEPS = ['Phone', 'Problem', 'Time', 'You'];
-const TITLES = ['Which phone needs repair?', 'What is wrong with it?', 'Pick a day and time', 'Your details'];
+const STEPS = ['Phone', 'Problem', 'When', 'You'];
+const PICKUP = 'PICKUP';
+const VISIT = 'VISIT';
+
+/** Step headings. Step 3 depends on whether the shop collects the phone or the customer brings it. */
+function stepTitle(step, delivery) {
+  if (step === 3) return delivery === PICKUP ? 'When should we pick up your phone?' : 'When will you visit the shop?';
+  return ['Which phone needs repair?', 'What is wrong with it?', '', 'Your details'][step - 1];
+}
 
 export default function Book() {
   return (
@@ -43,6 +50,8 @@ function BookFlow() {
   const [booked, setBooked] = useState(null);
   const [busy, setBusy] = useState(false);
   const [customer, setCustomer] = useState(loadCustomer);
+  // How the phone reaches the shop. Pickup is the default; the customer can switch to a shop visit.
+  const [delivery, setDelivery] = useState(PICKUP);
   const otp = useOtp();
   // Brand tapped on the home page (/book?brand=Samsung): step 1 starts filtered to it.
   const [params] = useSearchParams();
@@ -128,7 +137,7 @@ function BookFlow() {
     setSlots(null);
   }
 
-  async function submit({ name, phone, remember }) {
+  async function submit({ name, phone, remember, address }) {
     setBusy(true);
     try {
       // When the shop has verification switched on, prove the number is theirs with a WhatsApp code first.
@@ -141,9 +150,15 @@ function BookFlow() {
         customerName: name, phone,
         deviceBrand: device.brand, deviceModel: device.model, issue: issue.name.trim(),
         date, time: slot, otpToken,
+        serviceType: delivery,
+        ...(delivery === PICKUP ? {
+          pickupAddress: address.line, pickupLandmark: address.landmark || null, pickupPincode: address.pincode,
+        } : {}),
       }));
-      if (remember) saveCustomer({ name, phone }); else forgetCustomer();
-      setCustomer(remember ? { name, phone } : {});
+      // A remembered address is kept even when this booking is a shop visit, ready for next time.
+      const saved = { name, phone, address: delivery === PICKUP ? address : customer.address };
+      if (remember) saveCustomer(saved); else forgetCustomer();
+      setCustomer(remember ? saved : {});
       saveLastBooking({ id: a.id, phone });
       say('', true);
       setBooked(a);
@@ -182,10 +197,12 @@ function BookFlow() {
       ) : (
         <section className="card" aria-label="Book a repair appointment">
           <Progress step={step} />
-          <h2 className="step-title" tabIndex={-1} ref={headingRef}>{TITLES[step - 1]}</h2>
+          <h2 className="step-title" tabIndex={-1} ref={headingRef}>{stepTitle(step, delivery)}</h2>
           {step === 1 && openingLine && <p className="muted">{openingLine} It takes about a minute.</p>}
 
-          <Summary step={step} device={device} issue={issue} date={date} slot={slot} onGo={setStep} />
+          <Summary step={step} device={device} issue={issue} date={date} slot={slot} delivery={delivery} onGo={setStep} />
+
+          {step === 3 && <DeliveryChoice value={delivery} onChange={setDelivery} shop={shop} />}
 
           {step === 1 && <DeviceStep models={models} onPick={pickDevice} initialBrand={startBrand} />}
           {step === 2 && device && (
@@ -194,12 +211,12 @@ function BookFlow() {
           )}
           {step === 3 && (
             <TimeStep days={days} today={info?.minDate} date={date} slots={slots} slot={slot}
-              earliest={earliest} onDate={chooseDate} onSlot={setSlot}
+              earliest={earliest} onDate={chooseDate} onSlot={setSlot} pickup={delivery === PICKUP}
               onNext={() => setStep(4)} onBack={() => setStep(2)} />
           )}
           {step === 4 && (
             <DetailsStep initial={customer} countryCode={shop.defaultCountryCode}
-              whatsappOn={Boolean(info?.whatsappNotifications)} busy={busy}
+              whatsappOn={Boolean(info?.whatsappNotifications)} busy={busy} pickup={delivery === PICKUP}
               onSubmit={submit} onBack={() => setStep(3)}
               onForget={() => { forgetCustomer(); setCustomer({}); }} />
           )}
@@ -209,6 +226,31 @@ function BookFlow() {
       {/* Cancelling lives on its own page (/cancel) so people booking are not shown a cancel form. */}
       {otp.dialog}
     </>
+  );
+}
+
+/** Pickup from the customer's address, or a visit to the shop. Two big cards; the chosen one is green. */
+function DeliveryChoice({ value, onChange, shop }) {
+  const options = [
+    { id: PICKUP, icon: '\u{1F6F5}', title: 'Pick up from my place',
+      text: 'Our pickup partner collects the phone from your doorstep.' },
+    { id: VISIT, icon: '\u{1F3EA}', title: 'I will visit the shop',
+      text: shop.address ? `Bring the phone to ${shop.address}.` : 'Bring the phone to the shop yourself.' },
+  ];
+  return (
+    <fieldset className="choice-grid delivery-choice">
+      <legend className="sr-only">How should the phone reach us?</legend>
+      {options.map(o => (
+        <label key={o.id} className="choice">
+          <input type="radio" name="delivery" value={o.id} checked={value === o.id} onChange={() => onChange(o.id)} />
+          <span className="choice-body">
+            <span className="choice-icon" aria-hidden="true">{o.icon}</span>
+            <span className="choice-name">{o.title}</span>
+            <span className="choice-note">{o.text}</span>
+          </span>
+        </label>
+      ))}
+    </fieldset>
   );
 }
 
@@ -234,7 +276,7 @@ function Progress({ step }) {
 }
 
 /** What has been chosen so far, each with a way to change it. */
-function Summary({ step, device, issue, date, slot, onGo }) {
+function Summary({ step, device, issue, date, slot, delivery, onGo }) {
   const items = [];
   if (device && step > 1) {
     items.push({ key: 'device', text: `${device.brand} ${device.model}`, go: 1 });
@@ -247,7 +289,8 @@ function Summary({ step, device, issue, date, slot, onGo }) {
     });
   }
   if (date && slot && step > 3) {
-    items.push({ key: 'time', text: `${shortDate(date)}, ${time12(slot)}`, go: 3 });
+    const how = delivery === PICKUP ? 'Pickup' : 'Shop visit';
+    items.push({ key: 'time', text: `${how} \u00B7 ${shortDate(date)}, ${time12(slot)}`, go: 3 });
   }
   if (items.length === 0) return null;
   return (

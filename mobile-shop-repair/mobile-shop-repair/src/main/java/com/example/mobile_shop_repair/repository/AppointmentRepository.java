@@ -16,7 +16,8 @@ public class AppointmentRepository {
 
 	private static final String SELECT = """
 			SELECT id, customer_name, phone, device_brand, device_model, issue,
-			       appointment_date, slot_time, status, repair_job_id, estimated_price, created_at
+			       appointment_date, slot_time, status, repair_job_id, estimated_price, created_at,
+			       service_type, pickup_address, pickup_landmark, pickup_pincode
 			FROM appointment
 			""";
 
@@ -52,13 +53,16 @@ public class AppointmentRepository {
 		KeyHolder keys = new GeneratedKeyHolder();
 		jdbc.sql("""
 				INSERT INTO appointment (customer_name, phone, phone_key, device_brand, device_model,
-				                         issue, appointment_date, slot_time, status, estimated_price)
-				VALUES (:cn, :ph, :pk, :br, :mo, :is, :d, :t, 'BOOKED', :ep)
+				                         issue, appointment_date, slot_time, status, estimated_price,
+				                         service_type, pickup_address, pickup_landmark, pickup_pincode)
+				VALUES (:cn, :ph, :pk, :br, :mo, :is, :d, :t, 'BOOKED', :ep, :st, :pa, :pl, :pp)
 				""")
 				.param("cn", a.customerName()).param("ph", a.phone()).param("pk", phoneKey)
 				.param("br", a.deviceBrand()).param("mo", a.deviceModel()).param("is", a.issue())
 				.param("d", a.appointmentDate()).param("t", a.slotTime())
 				.param("ep", a.estimatedPrice())
+				.param("st", a.serviceType() == null ? Appointment.VISIT : a.serviceType())
+				.param("pa", a.pickupAddress()).param("pl", a.pickupLandmark()).param("pp", a.pickupPincode())
 				.update(keys, "id");
 		return keys.getKey().longValue();
 	}

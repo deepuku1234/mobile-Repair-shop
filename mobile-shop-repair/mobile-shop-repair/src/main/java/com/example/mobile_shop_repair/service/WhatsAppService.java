@@ -91,8 +91,14 @@ public class WhatsAppService {
 			case "id" -> String.valueOf(a.id());
 			case "device" -> a.deviceBrand() + " " + a.deviceModel();
 			case "issue" -> a.issue();
+			case "service" -> a.isPickup() ? "Pickup" : "Shop visit";
+			// WhatsApp rejects empty template values, so a shop visit sends "-" instead of a blank address.
+			case "address" -> a.isPickup()
+					? a.pickupAddress() + (a.pickupLandmark() == null ? "" : ", near " + a.pickupLandmark())
+							+ " - " + a.pickupPincode()
+					: "-";
 			default -> throw new IllegalArgumentException("Unknown WhatsApp parameter '" + n
-					+ "'. Use name, date, time, id, device or issue");
+					+ "'. Use name, date, time, id, device, issue, service or address");
 		}).toList();
 	}
 

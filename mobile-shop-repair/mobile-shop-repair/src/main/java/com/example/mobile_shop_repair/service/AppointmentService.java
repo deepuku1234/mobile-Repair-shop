@@ -7,6 +7,7 @@ import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 import org.springframework.dao.DuplicateKeyException;
@@ -109,17 +110,44 @@ public class AppointmentService {
 			throw new BadRequestException("This phone number already has the maximum of "
 					+ props.maxActivePerPhone() + " upcoming bookings");
 		}
+		Delivery delivery = delivery(r);
 		long id;
 		try {
 			// The price is looked up here, never taken from the request, so it cannot be tampered with.
 			BigDecimal estimate = prices.findPrice(brand, model, issue).orElse(null);
 			id = appointments.insert(new Appointment(null, name, phone, brand, model, issue,
-					r.date(), time, "BOOKED", null, estimate, null), phoneKey);
+					r.date(), time, "BOOKED", null, estimate, null,
+					delivery.type(), delivery.address(), delivery.landmark(), delivery.pincode()), phoneKey);
 		}
 		catch (DuplicateKeyException e) {
 			throw new ConflictException("This phone number already has a booking at that time.");
 		}
 		return get(id);
+	}
+
+	/** How the phone reaches the shop, checked. The address fields are only kept for a pickup. */
+	private record Delivery(String type, String address, String landmark, String pincode) {
+	}
+
+	private static Delivery delivery(BookingRequest r) {
+		String type = r.serviceType() == null || r.serviceType().isBlank()
+				? Appointment.VISIT : r.serviceType().trim().toUpperCase(Locale.ROOT);
+		if (Appointment.VISIT.equals(type)) {
+			return new Delivery(type, null, null, null);
+		}
+		if (!Appointment.PICKUP.equals(type)) {
+			throw new BadRequestException("serviceType must be VISIT or PICKUP");
+		}
+		String address = Validation.required(r.pickupAddress(), "pickup address", 300);
+		if (address.length() < 10) {
+			throw new BadRequestException("Please enter the full pickup address (house, street and area)");
+		}
+		String pincode = Validation.required(r.pickupPincode(), "pincode", 10).replaceAll("\\s", "");
+		if (!pincode.matches("[1-9][0-9]{5}")) {
+			throw new BadRequestException("Please enter a valid 6-digit pincode");
+		}
+		String landmark = Validation.optional(r.pickupLandmark(), "landmark", 100);
+		return new Delivery(type, address, landmark, pincode);
 	}
 
 	/** Cancellation without a verification token (used while verification is off, and by tests). */

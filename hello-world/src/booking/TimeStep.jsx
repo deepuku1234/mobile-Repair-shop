@@ -13,7 +13,9 @@ const PARTS = ['Morning', 'Afternoon', 'Evening'];
  * days: the open days, "YYYY-MM-DD". slots: null while loading, otherwise [{ time, available }].
  * earliest: { date, time } | null | undefined (undefined while it is still being looked up).
  */
-export default function TimeStep({ days, today, date, slots, slot, earliest, onDate, onSlot, onNext, onBack }) {
+export default function TimeStep({ days, today, date, slots, slot, earliest, onDate, onSlot, onNext, onBack, pickup = false }) {
+  // Wording follows the choice above: a pickup time, or the time the customer visits.
+  const word = pickup ? 'pickup' : 'visit';
   const [showAll, setShowAll] = useState(false);
   const [tried, setTried] = useState(false);
 
@@ -37,7 +39,7 @@ export default function TimeStep({ days, today, date, slots, slot, earliest, onD
         <div className="earliest">
           <ClockIcon aria-hidden="true" />
           <span className="earliest-text">
-            <strong>Earliest available</strong>
+            <strong>Earliest {word}</strong>
             <span>{shortDate(earliest.date)}, {time12(earliest.time)}</span>
           </span>
           <button type="button" className="small" onClick={() => onDate(earliest.date, earliest.time)}>
@@ -47,7 +49,7 @@ export default function TimeStep({ days, today, date, slots, slot, earliest, onD
       )}
 
       <fieldset className="plain">
-        <legend>Day</legend>
+        <legend>{pickup ? 'Pickup day' : 'Visit day'}</legend>
         <div className="date-scroll">
           {visibleDays.map(d => {
             const label = dayLabel(d, today);
@@ -65,7 +67,7 @@ export default function TimeStep({ days, today, date, slots, slot, earliest, onD
       </fieldset>
 
       <fieldset className="plain" aria-describedby={missing ? 'time-err' : undefined}>
-        <legend>Time</legend>
+        <legend>{pickup ? 'Pickup time' : 'Visit time'}</legend>
         <div aria-live="polite">
           {!date && <p className="muted">Choose a day to see the times.</p>}
           {date && slots === null && <p className="muted" role="status">Loading times&hellip;</p>}
@@ -91,7 +93,7 @@ export default function TimeStep({ days, today, date, slots, slot, earliest, onD
 
       {missing && (
         <p className="field-error" id="time-err" role="alert">
-          {date ? 'Please choose a time.' : 'Please choose a day and a time.'}
+          {date ? `Please choose a ${word} time.` : `Please choose a ${word} day and time.`}
         </p>
       )}
 

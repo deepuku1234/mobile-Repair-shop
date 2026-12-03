@@ -1,11 +1,10 @@
 package com.example.mobile_shop_repair.service;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,7 +33,8 @@ class WhatsAppTrackingTest extends AbstractDatabaseTest {
 
 	private Appointment appointmentFor(String tenDigitPhone) {
 		return new Appointment(1L, "Asha", tenDigitPhone, "Samsung", "Galaxy A35", "Screen Replacement",
-				LocalDate.now().plusDays(1), LocalTime.of(10, 30), "BOOKED", null, null, null);
+				LocalDate.now().plusDays(1), LocalTime.of(10, 30), "BOOKED", null, null, null,
+				Appointment.VISIT, null, null, null);
 	}
 
 	/** The sending runs in the background, so wait for its record to appear. */

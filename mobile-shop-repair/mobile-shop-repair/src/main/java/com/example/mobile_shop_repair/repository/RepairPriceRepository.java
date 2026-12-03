@@ -26,6 +26,33 @@ public class RepairPriceRepository {
 				.query(PhoneModel.class).list();
 	}
 
+	/**
+	 * Customer view: only models with at least one price, so a model the shop has just added (and not
+	 * priced yet) does not appear on the booking page with nothing to choose.
+	 */
+	public List<PhoneModel> activeModelsWithPrices() {
+		return jdbc.sql("""
+				SELECT m.id, m.brand, m.model FROM phone_model m
+				WHERE m.active AND EXISTS (
+				    SELECT 1 FROM repair_price p JOIN repair_issue i ON i.id = p.issue_id
+				    WHERE p.model_id = m.id AND i.active)
+				ORDER BY m.brand, m.model
+				""")
+				.query(PhoneModel.class).list();
+	}
+
+	/** The brand exactly as already stored ("Samsung" for "samsung"), if any model uses it. */
+	public Optional<String> existingBrandSpelling(String brand) {
+		return jdbc.sql("SELECT brand FROM phone_model WHERE LOWER(brand) = LOWER(:b) ORDER BY id LIMIT 1")
+				.param("b", brand).query(String.class).optional();
+	}
+
+	/** Whether this brand and model is already in the list (ignoring case), active or not. */
+	public boolean modelNameExists(String brand, String model) {
+		return jdbc.sql("SELECT COUNT(*) FROM phone_model WHERE LOWER(brand) = LOWER(:b) AND LOWER(model) = LOWER(:m)")
+				.param("b", brand).param("m", model).query(Long.class).single() > 0;
+	}
+
 	/** Staff view: every active issue, with a null price when none is set for the model yet. */
 	public List<RepairPriceItem> allIssuesForModel(long modelId) {
 		return jdbc.sql("""

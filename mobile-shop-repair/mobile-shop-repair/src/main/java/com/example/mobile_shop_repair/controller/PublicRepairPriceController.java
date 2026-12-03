@@ -22,10 +22,10 @@ public class PublicRepairPriceController {
 		this.prices = prices;
 	}
 
-	/** All brands and models; the page groups them by brand. */
+	/** Brands and models that have prices; the page groups them by brand. */
 	@GetMapping("/models")
 	public List<PhoneModel> models() {
-		return prices.activeModels();
+		return prices.activeModelsWithPrices();
 	}
 
 	/** Repair issues and prices for one model. */

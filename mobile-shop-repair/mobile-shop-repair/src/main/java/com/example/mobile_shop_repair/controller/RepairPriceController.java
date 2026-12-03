@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.example.mobile_shop_repair.exception.BadRequestException;
 import com.example.mobile_shop_repair.model.PhoneModel;
 import com.example.mobile_shop_repair.model.RepairPriceItem;
 import com.example.mobile_shop_repair.service.RepairPriceService;
@@ -25,7 +26,12 @@ public class RepairPriceController {
 	record PriceBody(BigDecimal price) {
 	}
 
+	/** One model. copyFromModelId is optional: without it the model starts with no prices. */
 	record NewModelBody(String brand, String model, Long copyFromModelId) {
+	}
+
+	/** A brand and its models, e.g. {"brand":"Nothing","models":["Phone (2a)","Phone (3)"]}. */
+	record NewBrandBody(String brand, List<String> models, Long copyFromModelId) {
 	}
 
 	private final RepairPriceService service;
@@ -52,7 +58,20 @@ public class RepairPriceController {
 
 	@PostMapping("/models")
 	public ResponseEntity<PhoneModel> addModel(@RequestBody NewModelBody body) {
+		if (body == null) {
+			throw new BadRequestException("Request body is required");
+		}
 		return ResponseEntity.status(HttpStatus.CREATED)
 				.body(service.addModel(body.brand(), body.model(), body.copyFromModelId()));
+	}
+
+	/** Adds a new brand with its models, or more models to an existing brand, in one request. */
+	@PostMapping("/brands")
+	public ResponseEntity<List<PhoneModel>> addBrand(@RequestBody NewBrandBody body) {
+		if (body == null) {
+			throw new BadRequestException("Request body is required");
+		}
+		return ResponseEntity.status(HttpStatus.CREATED)
+				.body(service.addModels(body.brand(), body.models(), body.copyFromModelId()));
 	}
 }

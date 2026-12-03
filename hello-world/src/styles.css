@@ -117,10 +117,11 @@ form.inline > button { flex: 1 1 auto; }
 .stack { display: flex; flex-direction: column; gap: .8rem; }
 label { display: flex; flex-direction: column; font-size: .875rem; font-weight: 500; gap: .3rem; color: #334155; }
 /* 16px text stops iPhones from zooming the page when a field is tapped. */
-input, select, button, .btn { font-family: inherit; font-size: 16px; }
-input, select { width: 100%; min-height: var(--tap); padding: .55rem .75rem; border: 1px solid #cbd5e1; border-radius: 10px; background: var(--surface); color: var(--ink); transition: border-color .15s, box-shadow .15s; }
-input:hover, select:hover { border-color: #94a3b8; }
-input:focus, select:focus { outline: none; border-color: var(--brand-600); box-shadow: 0 0 0 3px var(--brand-100); }
+input, select, textarea, button, .btn { font-family: inherit; font-size: 16px; }
+textarea { resize: vertical; line-height: 1.4; }
+input, select, textarea { width: 100%; min-height: var(--tap); padding: .55rem .75rem; border: 1px solid #cbd5e1; border-radius: 10px; background: var(--surface); color: var(--ink); transition: border-color .15s, box-shadow .15s; }
+input:hover, select:hover, textarea:hover { border-color: #94a3b8; }
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--brand-600); box-shadow: 0 0 0 3px var(--brand-100); }
 input:disabled, select:disabled { background: #f1f5f9; color: #94a3b8; }
 input::placeholder { color: #94a3b8; }
 input[type="file"] { padding: .45rem; }
@@ -153,7 +154,7 @@ button.small, .btn-small { min-height: 40px; padding: .4rem .8rem; font-size: .9
 .btn-lg { min-height: 52px; padding: .75rem 1.4rem; font-size: 1.05rem; border-radius: 12px; }
 .icon-button { background: none; color: var(--muted); min-width: var(--tap); padding: 0; font-size: 1.6rem; line-height: 1; box-shadow: none; }
 .icon-button:hover { background: #f1f5f9; color: var(--ink); }
-:is(button, .btn, a, input, select):focus-visible { outline: none; box-shadow: var(--focus); }
+:is(button, .btn, a, input, select, textarea):focus-visible { outline: none; box-shadow: var(--focus); }
 
 /*
  * Missing or wrong fields, shown after the first attempt to submit (see formValidation.js).
@@ -162,7 +163,7 @@ button.small, .btn-small { min-height: 40px; padding: .4rem .8rem; font-size: .9
 /* When the browser jumps to the first wrong field, keep it (and its label) below the sticky tab
    bar instead of hidden behind it. */
 input, select, fieldset { scroll-margin-top: calc(var(--nav-h) + 2.25rem); }
-.show-errors :is(input, select):invalid { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); background: #fff5f5; }
+.show-errors :is(input, select, textarea):invalid { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); background: #fff5f5; }
 .show-errors label:not(.slot):has(> :invalid) { color: var(--danger); font-weight: 600; }
 .show-errors label[data-error]:not(.slot):has(> :invalid)::after { content: attr(data-error); font-size: .8rem; }
 /* A group of choices (the appointment time slots): the whole box turns red. */
@@ -299,7 +300,7 @@ fieldset.slots legend { font-size: .875rem; font-weight: 500; padding: 0 .4rem; 
 /* Messages under a field. */
 .field-error { color: var(--danger); font-size: .82rem; font-weight: 600; }
 .field-hint { color: var(--muted); font-size: .82rem; font-weight: 400; display: inline-flex; align-items: center; gap: .3rem; }
-input[aria-invalid="true"] { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); background: #fff5f5; }
+:is(input, textarea)[aria-invalid="true"] { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); background: #fff5f5; }
 label.check { flex-direction: row; align-items: flex-start; gap: .6rem; font-weight: 400; font-size: .9rem; }
 label.check input { width: 22px; min-height: 22px; height: 22px; flex: 0 0 auto; margin-top: .1rem; accent-color: var(--brand-700); }
 .welcome-back { margin: 0; padding: .6rem .8rem; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: var(--radius-sm); color: #166534; font-size: .92rem; }
@@ -321,8 +322,13 @@ label.check input { width: 22px; min-height: 22px; height: 22px; flex: 0 0 auto;
 .choice { position: relative; display: block; font-weight: 400; color: inherit; }
 .choice input { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; padding: 0; }
 .choice-body { display: flex; flex-direction: column; align-items: flex-start; gap: .15rem; height: 100%; min-height: 108px; padding: .75rem; background: var(--surface); border: 2px solid var(--line); border-radius: var(--radius); cursor: pointer; transition: border-color .15s, background-color .15s, box-shadow .15s; }
-.choice-body:hover { border-color: var(--brand-600); background: var(--brand-50); }
-.choice input:checked + .choice-body { border-color: var(--brand-700); background: var(--brand-50); box-shadow: 0 0 0 1px var(--brand-700); }
+/* Hover is a neutral grey so it is never mistaken for a selection. */
+.choice-body { position: relative; }
+.choice-body:hover { border-color: #a1a1aa; background: #fafafa; }
+/* Selected: green border and background, plus a round tick, so it is clear even without colour. */
+.choice input:checked + .choice-body { border-color: var(--ok); background: #f0fdf4; box-shadow: 0 0 0 1px var(--ok); }
+.choice input:checked + .choice-body::after { content: "\2713"; position: absolute; right: .6rem; bottom: .6rem; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--ok); color: #fff; font-size: .95rem; font-weight: 800; line-height: 1; }
+.choice input:checked + .choice-body .choice-price { color: #166534; }
 .choice input:focus-visible + .choice-body { box-shadow: var(--focus); }
 .choice-icon { font-size: 1.6rem; line-height: 1.2; }
 .choice-name { font-weight: 700; color: var(--ink); line-height: 1.25; }
@@ -331,13 +337,23 @@ label.check input { width: 22px; min-height: 22px; height: 22px; flex: 0 0 auto;
 /* The main repair (screen replacement): a full-width card at the top that stands out. */
 .choice.featured { grid-column: 1 / -1; }
 .choice.featured .choice-body { position: relative; min-height: 0; padding: 1rem 1rem .9rem; border-color: #fecaca; background: linear-gradient(135deg, var(--brand-50), #fff 70%); box-shadow: var(--shadow-sm); }
-.choice.featured .choice-body:hover { border-color: var(--brand-600); background: linear-gradient(135deg, var(--brand-100), #fff 70%); }
-.choice.featured input:checked + .choice-body { border-color: var(--brand-700); background: var(--brand-50); box-shadow: 0 0 0 1px var(--brand-700); }
+.choice.featured .choice-body:hover { border-color: #f87171; background: linear-gradient(135deg, var(--brand-50), #fff 70%); }
+.choice.featured input:checked + .choice-body { border-color: var(--ok); background: #f0fdf4; box-shadow: 0 0 0 1px var(--ok); }
 .choice.featured .choice-icon { font-size: 2rem; }
 .choice.featured .choice-name { font-size: 1.15rem; }
 .choice.featured .choice-price { font-size: 1.15rem; margin-top: .35rem; }
 .choice-badge { position: absolute; top: .7rem; right: .7rem; padding: .15rem .6rem; border-radius: 999px; background: var(--brand-800); color: #fff; font-size: .75rem; font-weight: 700; letter-spacing: .02em; }
 .choice-note { color: var(--muted); font-size: .88rem; line-height: 1.35; }
+/* Step 3: pickup or shop visit. Two cards side by side, room at the bottom for the green tick. */
+.delivery-choice { margin-bottom: .25rem; }
+.delivery-choice .choice-body { min-height: 0; padding-bottom: 2.4rem; }
+/* Step 4: the pickup address fields. */
+.address-fields { display: flex; flex-direction: column; gap: .8rem; padding: .85rem; border: 1px solid var(--line); border-radius: var(--radius); background: #fafafa; }
+.address-fields > legend { padding: 0 .3rem; }
+/* Staff appointments: pickup badge and address. */
+.badge-pickup { background: #dcfce7; color: #166534; }
+.pickup-address { display: block; margin-top: .25rem; font-size: .85rem; max-width: 26ch; overflow-wrap: anywhere; }
+.small-link { font-size: .82rem; font-weight: 600; }
 .estimate { margin: 0; padding: .6rem .8rem; background: var(--brand-50); border-radius: var(--radius-sm); color: var(--brand-800); }
 .estimate .muted { display: block; font-size: .85rem; }
 

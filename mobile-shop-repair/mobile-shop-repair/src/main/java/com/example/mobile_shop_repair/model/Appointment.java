@@ -18,5 +18,18 @@ public record Appointment(
 		Long repairJobId,
 		/** Price from the repair price list when the customer booked; null if the device or issue is not listed. */
 		BigDecimal estimatedPrice,
-		LocalDateTime createdAt) {
+		LocalDateTime createdAt,
+		/** VISIT: the customer brings the phone in. PICKUP: the shop collects it from the address below. */
+		String serviceType,
+		/** Pickup only (null for a shop visit). */
+		String pickupAddress,
+		String pickupLandmark,
+		String pickupPincode) {
+
+	public static final String VISIT = "VISIT";
+	public static final String PICKUP = "PICKUP";
+
+	public boolean isPickup() {
+		return PICKUP.equals(serviceType);
+	}
 }

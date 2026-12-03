@@ -20,7 +20,13 @@ export default function Confirmation({ booked, shop, info, onAnother }) {
 
   const when = `${longDate(booked.appointmentDate)} at ${time12(booked.slotTime)}`;
   const device = `${booked.deviceBrand} ${booked.deviceModel}`;
-  const directions = mapsHref(shop);
+  const pickup = booked.serviceType === 'PICKUP';
+  const pickupPlace = pickup
+    ? [booked.pickupAddress, booked.pickupLandmark && `near ${booked.pickupLandmark}`, booked.pickupPincode]
+      .filter(Boolean).join(', ')
+    : '';
+  // Directions only help when the customer is coming to the shop.
+  const directions = pickup ? null : mapsHref(shop);
 
   async function copyNumber() {
     try {
@@ -41,23 +47,28 @@ export default function Confirmation({ booked, shop, info, onAnother }) {
     downloadIcs(`repair-appointment-${booked.id}.ics`, buildIcs({
       id: booked.id,
       shopName: shop.name,
-      address: shop.address,
+      address: pickup ? pickupPlace : shop.address,
       date: booked.appointmentDate,
       time: booked.slotTime,
       minutes: info?.slotMinutes,
-      summary: `Phone repair at ${shop.name}`,
+      summary: pickup ? `Phone pickup by ${shop.name}` : `Phone repair at ${shop.name}`,
       description: `Booking number ${booked.id}. ${device}: ${booked.issue}.`
         + (shop.phone ? ` Questions? Call ${shop.phone}.` : ''),
     }));
   }
 
-  const shareText = `Phone repair booked at ${shop.name}: ${when}. ${device}, ${booked.issue}. Booking number ${booked.id}.`
-    + (shop.address ? ` Address: ${shop.address}` : '');
+  const shareText = pickup
+    ? `Phone pickup booked with ${shop.name}: ${when}. ${device}, ${booked.issue}. Booking number ${booked.id}.`
+      + ` Pickup from: ${pickupPlace}`
+    : `Phone repair booked at ${shop.name}: ${when}. ${device}, ${booked.issue}. Booking number ${booked.id}.`
+      + (shop.address ? ` Address: ${shop.address}` : '');
 
   return (
     <section className="card confirm-card" aria-label="Booking confirmation">
       <span className="confirm-tick"><CheckIcon width={30} height={30} /></span>
-      <h2 tabIndex={-1} ref={headingRef}>You&apos;re booked, {booked.customerName.split(' ')[0]}!</h2>
+      <h2 tabIndex={-1} ref={headingRef}>
+        {pickup ? 'Pickup booked' : 'You\u2019re booked'}, {booked.customerName.split(' ')[0]}!
+      </h2>
       <p className="confirm-when"><ClockIcon width={18} height={18} aria-hidden="true" /> {when}</p>
 
       <div className="confirm-number-box">
@@ -76,7 +87,12 @@ export default function Confirmation({ booked, shop, info, onAnother }) {
           <p>Estimated price: <strong>Rs {price(booked.estimatedPrice)}</strong><br />
             <span className="muted">The final price is confirmed after the phone is checked.</span></p>
         )}
-        {shop.address && <p><MapPinIcon width={16} height={16} aria-hidden="true" /> {shop.address}</p>}
+        {pickup ? (
+          <p><MapPinIcon width={16} height={16} aria-hidden="true" />
+            <span>Our pickup partner will collect it from:<br /><strong>{pickupPlace}</strong></span></p>
+        ) : (
+          shop.address && <p><MapPinIcon width={16} height={16} aria-hidden="true" /> {shop.address}</p>
+        )}
       </div>
 
       <div className="confirm-actions">
@@ -92,18 +108,34 @@ export default function Confirmation({ booked, shop, info, onAnother }) {
         {shop.phone && (
           <a className="btn btn-outline" href={telHref(shop)}><PhoneIcon aria-hidden="true" /> Call the shop</a>
         )}
-        <WhatsAppButton text={`Hi, I have booked repair appointment #${booked.id} for ${when} (${device}: ${booked.issue}).`}>
+        <WhatsAppButton text={pickup
+          ? `Hi, I have booked a phone pickup #${booked.id} for ${when} (${device}: ${booked.issue}).`
+          : `Hi, I have booked repair appointment #${booked.id} for ${when} (${device}: ${booked.issue}).`}>
           Message the shop
         </WhatsAppButton>
       </div>
 
       <div className="bring">
-        <h3>What to bring</h3>
-        <ul>
-          <li>Your phone, and its charger if the charging is the problem.</li>
-          <li>This booking number ({booked.id}).</li>
-          <li>If you can, back up your photos first. Some repairs need the phone to be reset.</li>
-        </ul>
+        {pickup ? (
+          <>
+            <h3>Before the pickup</h3>
+            <ul>
+              <li>Keep the phone ready, with its charger if the charging is the problem.</li>
+              <li>Take out your SIM and memory card.</li>
+              <li>If you can, back up your photos first. Some repairs need the phone to be reset.</li>
+              <li>Keep this booking number ({booked.id}) handy for the pickup partner.</li>
+            </ul>
+          </>
+        ) : (
+          <>
+            <h3>What to bring</h3>
+            <ul>
+              <li>Your phone, and its charger if the charging is the problem.</li>
+              <li>This booking number ({booked.id}).</li>
+              <li>If you can, back up your photos first. Some repairs need the phone to be reset.</li>
+            </ul>
+          </>
+        )}
       </div>
 
       <button type="button" className="secondary" onClick={onAnother}>Book another appointment</button>

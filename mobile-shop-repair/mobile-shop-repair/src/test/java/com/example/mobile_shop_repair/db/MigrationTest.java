@@ -1,12 +1,11 @@
 package com.example.mobile_shop_repair.db;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
@@ -40,7 +39,7 @@ class MigrationTest {
 		var result = flyway(url).migrate();
 
 		assertThat(result.success).isTrue();
-		assertThat(result.migrationsExecuted).isEqualTo(5);
+		assertThat(result.migrationsExecuted).isEqualTo(6);
 		JdbcClient db = jdbc(url);
 		assertThat(db.sql("SELECT COUNT(*) FROM phone_model").query(Long.class).single()).isEqualTo(100);
 		assertThat(db.sql("SELECT COUNT(*) FROM repair_issue").query(Long.class).single()).isEqualTo(8);
@@ -65,7 +64,7 @@ class MigrationTest {
 		var result = flyway(url).migrate();
 
 		assertThat(result.success).isTrue();
-		assertThat(result.migrationsExecuted).as("V2 to V5 run; V1 is the baseline").isEqualTo(4);
+		assertThat(result.migrationsExecuted).as("V2 to V6 run; V1 is the baseline").isEqualTo(5);
 		JdbcClient db = jdbc(url);
 		assertThat(db.sql("SELECT name FROM customer").query(String.class).single()).isEqualTo("Existing Customer");
 		assertThat(db.sql("SELECT COUNT(*) FROM repair_price WHERE price = 1234").query(Long.class).single())

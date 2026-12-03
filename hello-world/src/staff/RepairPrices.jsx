@@ -9,7 +9,9 @@ export default function RepairPrices() {
   const [modelId, setModelId] = useState('');
   const [items, setItems] = useState([]);
   const [drafts, setDrafts] = useState({});
-  const [newModel, setNewModel] = useState({ brand: '', model: '' });
+  // Add a brand or models: brand (existing or new), one model per line, optional model to copy prices from.
+  const [adding, setAdding] = useState({ brand: '', models: '', copyFrom: '' });
+  const [addTried, setAddTried] = useState(false);
 
   const loadModels = useCallback(() => guard(async () => setModels(await api('/api/repair-prices/models'))), [guard]);
   useEffect(() => { loadModels(); }, [loadModels]);
@@ -43,21 +45,33 @@ export default function RepairPrices() {
     });
   }
 
-  function addModel(ev) {
+  const typedModels = adding.models.split('\n').map(m => m.trim()).filter(Boolean);
+
+  function addBrandModels(ev) {
     ev.preventDefault();
-    if (!modelId) {
-      say('Choose an existing model above first. Its prices are copied to the new model.', false);
+    setAddTried(true);
+    if (!adding.brand.trim() || typedModels.length === 0) {
+      say('Please fill in the fields marked in red.', false);
       return;
     }
     guard(async () => {
-      const created = await api('/api/repair-prices/models',
-        send('POST', { ...newModel, copyFromModelId: Number(modelId) }));
-      setNewModel({ brand: '', model: '' });
+      const created = await api('/api/repair-prices/brands', send('POST', {
+        brand: adding.brand.trim(),
+        models: typedModels,
+        copyFromModelId: adding.copyFrom ? Number(adding.copyFrom) : null,
+      }));
+      setAdding({ brand: '', models: '', copyFrom: '' });
+      setAddTried(false);
       await loadModels();
-      setBrand(created.brand);
-      setModelId(String(created.id));
-      show(await api(`/api/repair-prices/models/${created.id}`));
-      say(`${created.brand} ${created.model} added. Update its prices below.`);
+      // Open the first new model so its prices can be checked or set straight away.
+      const first = created[0];
+      setBrand(first.brand);
+      setModelId(String(first.id));
+      show(await api(`/api/repair-prices/models/${first.id}`));
+      const what = created.length === 1 ? `${first.brand} ${first.model}` : `${created.length} ${first.brand} models`;
+      say(adding.copyFrom
+        ? `${what} added with copied prices. Adjust them below if needed.`
+        : `${what} added. Set at least one price so customers can book it.`);
     });
   }
 
@@ -106,15 +120,38 @@ export default function RepairPrices() {
         </section>
       )}
 
-      <section className="card" aria-label="Add model">
-        <h2>Add a new model</h2>
-        <p>Prices are copied from the model chosen above, then you can adjust them.</p>
-        <form className="grid" onSubmit={addModel}>
-          <label>Brand <input value={newModel.brand} maxLength={50} required
-            onChange={ev => setNewModel(n => ({ ...n, brand: ev.target.value }))} /></label>
-          <label>Model <input value={newModel.model} maxLength={100} required
-            onChange={ev => setNewModel(n => ({ ...n, model: ev.target.value }))} /></label>
-          <div className="actions"><button type="submit">Add model</button></div>
+      <section className="card" aria-label="Add a brand or models">
+        <h2>Add a brand or models</h2>
+        <p className="muted">
+          Pick an existing brand or type a new one, then list its models. New models without prices are
+          hidden from customers until you set at least one price.
+        </p>
+        <form className={`stack${addTried ? ' show-errors' : ''}`} onSubmit={addBrandModels} noValidate>
+          <label>Brand
+            <input value={adding.brand} list="known-brands" maxLength={50} required
+              placeholder="e.g. Samsung, or a new brand such as Nothing" autoComplete="off"
+              onChange={ev => setAdding(a => ({ ...a, brand: ev.target.value }))} />
+            <datalist id="known-brands">
+              {brands.map(b => <option key={b} value={b} />)}
+            </datalist>
+          </label>
+          <label>Models (one per line)
+            <textarea value={adding.models} rows={4} required
+              placeholder={'e.g.\nGalaxy A56\nGalaxy S25'}
+              onChange={ev => setAdding(a => ({ ...a, models: ev.target.value }))} />
+            {typedModels.length > 1 && <span className="field-hint">{typedModels.length} models will be added</span>}
+          </label>
+          <label>Start with prices from
+            <select value={adding.copyFrom} onChange={ev => setAdding(a => ({ ...a, copyFrom: ev.target.value }))}>
+              <option value="">No prices yet (I&apos;ll set them)</option>
+              {brands.map(b => (
+                <optgroup key={b} label={b}>
+                  {models.filter(m => m.brand === b).map(m => <option key={m.id} value={m.id}>{m.model}</option>)}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+          <div><button type="submit">Add</button></div>
         </form>
       </section>
     </>

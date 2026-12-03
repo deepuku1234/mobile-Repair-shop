@@ -2,12 +2,11 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { price, GRADE_LABELS } from '../format.js';
-import { time12 } from '../booking/dates.js';
-import { describeDays, useShopInfo } from '../shopInfo.js';
+import { useShopInfo } from '../shopInfo.js';
 import { PublicPage, WhatsAppButton, telHref } from '../components/Public.jsx';
 import HeroPhones from '../components/HeroPhones.jsx';
 import {
-  ArrowRightIcon, BagIcon, BellIcon, ClockIcon, MapPinIcon, PhoneIcon, RupeeIcon, ShieldCheckIcon,
+  ArrowRightIcon, BagIcon, BellIcon, MapPinIcon, PhoneIcon, RupeeIcon, ShieldCheckIcon,
   TagIcon, WrenchIcon,
 } from '../components/Icons.jsx';
 
@@ -32,7 +31,7 @@ export default function Home() {
     api('/api/public/used-phones').then(list => setPhones(list.slice(0, 3))).catch(() => setPhones([]));
   }, []);
 
-  const days = describeDays(shop.days);
+  const hasContact = Boolean(shop.address || shop.phone || shop.whatsapp || shop.mapUrl);
 
   return (
     <PublicPage width={960}>
@@ -100,15 +99,17 @@ export default function Home() {
         </section>
       )}
 
+      {/* Opening hours are in the footer (on every page), so this card only has the contact details.
+          With none of them set, the card is left out rather than shown empty. */}
+      {hasContact && (
       <section className="card contact-card" aria-label="Visit or contact us">
         <h2>Visit or contact us</h2>
-        <ul className="contact-list">
-          {shop.open && (
-            <li><ClockIcon /> <span>{days}<br /><strong>{time12(shop.open)} to {time12(shop.close)} IST</strong></span></li>
-          )}
-          {shop.address && <li><MapPinIcon /> <span>{shop.address}</span></li>}
-          {shop.phone && <li><PhoneIcon /> <span>{shop.phone}</span></li>}
-        </ul>
+        {(shop.address || shop.phone) && (
+          <ul className="contact-list">
+            {shop.address && <li><MapPinIcon /> <span>{shop.address}</span></li>}
+            {shop.phone && <li><PhoneIcon /> <span>{shop.phone}</span></li>}
+          </ul>
+        )}
         <div className="contact-actions">
           {shop.phone && <a className="btn btn-outline" href={telHref(shop)}><PhoneIcon /> <span>Call us</span></a>}
           <WhatsAppButton text={`Hi ${shop.name}, I have a question.`}>WhatsApp</WhatsAppButton>
@@ -119,6 +120,7 @@ export default function Home() {
           )}
         </div>
       </section>
+      )}
     </PublicPage>
   );
 }
