@@ -22,10 +22,13 @@ public class PublicRepairPriceController {
 		this.prices = prices;
 	}
 
-	/** Brands and models that have prices; the page groups them by brand. */
+	/**
+	 * Every active brand and model; the page groups them by brand. A model with no prices is still listed:
+	 * the booking page then lets the customer describe the problem and the shop quotes after checking it.
+	 */
 	@GetMapping("/models")
 	public List<PhoneModel> models() {
-		return prices.activeModelsWithPrices();
+		return prices.activeModels();
 	}
 
 	/** Repair issues and prices for one model. */

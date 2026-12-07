@@ -59,7 +59,7 @@ public class RepairPriceService {
 	/**
 	 * Adds a brand's models in one go (a new brand, or more models for an existing one), all or nothing.
 	 * With copyFromModelId each new model starts with that model's prices; without it the models start
-	 * with no prices and stay hidden from customers until the shop sets at least one.
+	 * with no prices: customers can still pick them and describe the problem, and the shop quotes.
 	 * A brand typed in a different case ("samsung") is filed under the existing spelling ("Samsung").
 	 */
 	@Transactional

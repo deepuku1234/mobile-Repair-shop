@@ -71,7 +71,7 @@ export default function RepairPrices() {
       const what = created.length === 1 ? `${first.brand} ${first.model}` : `${created.length} ${first.brand} models`;
       say(adding.copyFrom
         ? `${what} added with copied prices. Adjust them below if needed.`
-        : `${what} added. Set at least one price so customers can book it.`);
+        : `${what} added. Set its prices below so customers see an estimate.`);
     });
   }
 
@@ -123,8 +123,8 @@ export default function RepairPrices() {
       <section className="card" aria-label="Add a brand or models">
         <h2>Add a brand or models</h2>
         <p className="muted">
-          Pick an existing brand or type a new one, then list its models. New models without prices are
-          hidden from customers until you set at least one price.
+          Pick an existing brand or type a new one, then list its models. A model without prices still shows
+          to customers: they describe the problem and you quote after checking the phone.
         </p>
         <form className={`stack${addTried ? ' show-errors' : ''}`} onSubmit={addBrandModels} noValidate>
           <label>Brand
