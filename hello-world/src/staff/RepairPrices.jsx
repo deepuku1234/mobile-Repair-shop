@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, send } from '../api.js';
 import { useFlash } from '../Flash.jsx';
+import BulkPrices from './BulkPrices.jsx';
 
 export default function RepairPrices() {
   const { say, guard } = useFlash();
@@ -43,6 +44,11 @@ export default function RepairPrices() {
       show(list);
       say('Price saved.');
     });
+  }
+
+  // After a bulk save, show the new prices in the single-model editor above if a model is open there.
+  function refreshOpenModel() {
+    if (modelId) guard(async () => show(await api(`/api/repair-prices/models/${modelId}`)));
   }
 
   const typedModels = adding.models.split('\n').map(m => m.trim()).filter(Boolean);
@@ -119,6 +125,8 @@ export default function RepairPrices() {
           </table>
         </section>
       )}
+
+      <BulkPrices models={models} onChanged={refreshOpenModel} />
 
       <section className="card" aria-label="Add a brand or models">
         <h2>Add a brand or models</h2>

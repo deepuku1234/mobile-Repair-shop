@@ -11,10 +11,16 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.example.mobile_shop_repair.dto.BulkPriceRequest;
+import com.example.mobile_shop_repair.dto.BulkPriceRowsRequest;
 import com.example.mobile_shop_repair.exception.BadRequestException;
+import com.example.mobile_shop_repair.model.BulkPriceResult;
 import com.example.mobile_shop_repair.model.PhoneModel;
+import com.example.mobile_shop_repair.model.PriceCell;
+import com.example.mobile_shop_repair.model.RepairIssue;
 import com.example.mobile_shop_repair.model.RepairPriceItem;
 import com.example.mobile_shop_repair.service.RepairPriceService;
 
@@ -63,6 +69,36 @@ public class RepairPriceController {
 		}
 		return ResponseEntity.status(HttpStatus.CREATED)
 				.body(service.addModel(body.brand(), body.model(), body.copyFromModelId()));
+	}
+
+	/** The repair issues the shop offers (the columns of the price list). */
+	@GetMapping("/issues")
+	public List<RepairIssue> issues() {
+		return service.issues();
+	}
+
+	/** Every price set for one brand's models, to edit them side by side: GET /cells?brand=Samsung. */
+	@GetMapping("/cells")
+	public List<PriceCell> cells(@RequestParam String brand) {
+		return service.pricesForBrand(brand);
+	}
+
+	/**
+	 * Gives the same prices to a group of models in one request: one brand, a list of model ids, or all
+	 * models. Example: {"brand":"Samsung","prices":[{"issue":"Display Replacement","price":3000}]}.
+	 */
+	@PutMapping("/bulk")
+	public BulkPriceResult bulk(@RequestBody BulkPriceRequest body) {
+		return service.bulkApply(body);
+	}
+
+	/**
+	 * Sets many different prices in one request, one row per price (like a spreadsheet). Example:
+	 * {"rows":[{"brand":"Samsung","model":"Galaxy A14","issue":"Display Replacement","price":3000}]}.
+	 */
+	@PutMapping("/bulk/rows")
+	public BulkPriceResult bulkRows(@RequestBody BulkPriceRowsRequest body) {
+		return service.bulkRows(body);
 	}
 
 	/** Adds a new brand with its models, or more models to an existing brand, in one request. */

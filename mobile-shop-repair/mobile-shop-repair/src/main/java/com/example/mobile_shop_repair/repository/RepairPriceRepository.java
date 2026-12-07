@@ -10,10 +10,15 @@ import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 
 import com.example.mobile_shop_repair.model.PhoneModel;
+import com.example.mobile_shop_repair.model.PriceCell;
+import com.example.mobile_shop_repair.model.RepairIssue;
 import com.example.mobile_shop_repair.model.RepairPriceItem;
 
 @Repository
 public class RepairPriceRepository {
+
+	/** Prices per INSERT statement: 500 x 3 values stays far below PostgreSQL's parameter limit. */
+	private static final int BULK_CHUNK = 500;
 
 	private final JdbcClient jdbc;
 
@@ -48,6 +53,53 @@ public class RepairPriceRepository {
 				ORDER BY i.name
 				""")
 				.param("id", modelId).query(RepairPriceItem.class).list();
+	}
+
+	/** The repair issues the shop offers, A to Z. */
+	public List<RepairIssue> activeIssues() {
+		return jdbc.sql("SELECT id, name FROM repair_issue WHERE active ORDER BY name")
+				.query(RepairIssue.class).list();
+	}
+
+	/** Every price set for the models of one brand (ignoring case), for editing them side by side. */
+	public List<PriceCell> pricesForBrand(String brand) {
+		return jdbc.sql("""
+				SELECT p.model_id, p.issue_id, p.price
+				FROM repair_price p JOIN phone_model m ON m.id = p.model_id
+				WHERE m.active AND LOWER(m.brand) = LOWER(:b)
+				""")
+				.param("b", brand).query(PriceCell.class).list();
+	}
+
+	/**
+	 * Adds or changes many prices at once, in groups so one request never grows too large. With
+	 * overwrite=false a price that is already set is left alone. A price that already has the same value
+	 * is not rewritten. Returns how many prices were actually added or changed. Call it inside a
+	 * transaction so a failure part-way saves nothing.
+	 */
+	public int upsertPrices(List<PriceCell> cells, boolean overwrite) {
+		int changed = 0;
+		for (int from = 0; from < cells.size(); from += BULK_CHUNK) {
+			List<PriceCell> part = cells.subList(from, Math.min(from + BULK_CHUNK, cells.size()));
+			// Only the placeholders are built into the SQL text; every value is passed as a parameter.
+			StringBuilder sql = new StringBuilder("INSERT INTO repair_price (model_id, issue_id, price) VALUES ");
+			for (int i = 0; i < part.size(); i++) {
+				sql.append(i == 0 ? "" : ", ").append("(:m").append(i).append(", :i").append(i)
+						.append(", :p").append(i).append(')');
+			}
+			sql.append(overwrite
+					? " ON CONFLICT (model_id, issue_id) DO UPDATE SET price = EXCLUDED.price"
+							+ " WHERE repair_price.price IS DISTINCT FROM EXCLUDED.price"
+					: " ON CONFLICT (model_id, issue_id) DO NOTHING");
+			JdbcClient.StatementSpec statement = jdbc.sql(sql.toString());
+			for (int i = 0; i < part.size(); i++) {
+				PriceCell c = part.get(i);
+				statement = statement.param("m" + i, c.modelId()).param("i" + i, c.issueId())
+						.param("p" + i, c.price());
+			}
+			changed += statement.update();
+		}
+		return changed;
 	}
 
 	public boolean modelExists(long id) {
