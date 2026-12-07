@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { ArrowRightIcon } from '../components/Icons.jsx';
 import { searchModels } from './search.js';
 
-const MAX_RESULTS = 12;
+// Phones shown at once. 60 divides evenly into 3 and 5 columns, so the last row of the grid is full.
+const MAX_RESULTS = 60;
 
 /**
  * Step 1: find the phone. Type part of its name ("a35", "iphone 14") and/or tap its brand, then tap the
@@ -90,7 +91,8 @@ export default function DeviceStep({ models, onPick, initialBrand = '' }) {
                   <li key={m.id}>
                     <button type="button" className="model-row"
                       onClick={() => onPick({ brand: m.brand, model: m.model, modelId: m.id })}>
-                      <span className="model-brand">{m.brand}</span>
+                      {/* The brand is only shown when it is not already picked above (a search across brands). */}
+                      {!brand && <span className="model-brand">{m.brand}</span>}
                       <span className="model-name">{m.model}</span>
                     </button>
                   </li>
