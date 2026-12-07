@@ -90,8 +90,8 @@ export default function DeviceStep({ models, onPick, initialBrand = '' }) {
                   <li key={m.id}>
                     <button type="button" className="model-row"
                       onClick={() => onPick({ brand: m.brand, model: m.model, modelId: m.id })}>
-                      <span><span className="model-brand">{m.brand}</span> <strong>{m.model}</strong></span>
-                      <ArrowRightIcon />
+                      <span className="model-brand">{m.brand}</span>
+                      <span className="model-name">{m.model}</span>
                     </button>
                   </li>
                 ))}
