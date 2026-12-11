@@ -3,6 +3,13 @@ import { api, send } from '../api.js';
 import { useFlash } from '../Flash.jsx';
 import { can, hhmm, money } from '../format.js';
 
+/** The typed pickup address as one line. A customer who shared their location may have typed none. */
+function pickupText(a) {
+  const text = [a.pickupAddress, a.pickupLandmark && `near ${a.pickupLandmark}`].filter(Boolean).join(', ');
+  const withPincode = a.pickupPincode ? `${text}${text ? ' - ' : ''}${a.pickupPincode}` : text;
+  return withPincode || 'Location pin only (no typed address)';
+}
+
 export default function Appointments({ me }) {
   const { say, guard } = useFlash();
   const [date, setDate] = useState('');
@@ -55,11 +62,7 @@ export default function Appointments({ me }) {
                 {a.serviceType === 'PICKUP' ? (
                   <>
                     <span className="badge badge-pickup">Pickup</span>
-                    <span className="pickup-address">
-                      {a.pickupAddress}
-                      {a.pickupLandmark && <>, near {a.pickupLandmark}</>}
-                      {' - '}{a.pickupPincode}
-                    </span>
+                    <span className="pickup-address">{pickupText(a)}</span>
                     {a.pickupLat != null ? (
                       <>
                         {/* The exact spot the customer shared: more reliable than searching the typed address. */}

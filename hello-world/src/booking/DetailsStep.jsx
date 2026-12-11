@@ -49,8 +49,11 @@ export default function DetailsStep({ initial, countryCode, whatsappOn, busy, pi
     phone: !phone.trim()
       ? 'Please enter your mobile number.'
       : !whatsapp ? 'That does not look like a mobile number. Check the digits.' : '',
-    line: !pickup ? '' : line.trim().length < 10 ? 'Please enter the full address: house or flat, street and area.' : '',
-    pincode: !pickup ? '' : !pinDigits ? 'Please enter the pincode.' : !PINCODE.test(pinDigits) ? 'Please enter a 6-digit pincode.' : '',
+    // With a saved location the address is optional: what is typed is still checked, but may be left empty.
+    line: !pickup || spot ? '' : line.trim().length < 10 ? 'Please enter the full address: house or flat, street and area.' : '',
+    pincode: !pickup ? ''
+      : !pinDigits ? (spot ? '' : 'Please enter the pincode.')
+        : !PINCODE.test(pinDigits) ? 'Please enter a 6-digit pincode.' : '',
   };
   const show = field => touched[field] && errors[field];
   const blur = field => () => setTouched(t => ({ ...t, [field]: true }));
@@ -154,11 +157,13 @@ export default function DetailsStep({ initial, countryCode, whatsappOn, busy, pi
             )}
             {locError && <p className="field-error" role="alert">{locError}</p>}
             <p className="field-hint">
-              Optional. It only helps our pickup partner find you. Please still type your address below.
+              {spot
+                ? 'The address below is now optional. A flat number or landmark still helps our pickup partner.'
+                : 'Optional. Share your location and you can skip the address below.'}
             </p>
           </div>
 
-          <label>House / flat, street and area
+          <label>House / flat, street and area{spot ? ' (optional)' : ''}
             <textarea name="line" rows={3} value={line} onChange={ev => setLine(ev.target.value)} onBlur={blur('line')}
               maxLength={300} autoComplete="street-address" placeholder="e.g. Flat 302, Sai Residency, MG Road, Indiranagar"
               aria-invalid={show('line') ? true : undefined} aria-describedby={show('line') ? 'line-err' : undefined} />
@@ -168,7 +173,7 @@ export default function DetailsStep({ initial, countryCode, whatsappOn, busy, pi
             <input name="landmark" value={landmark} onChange={ev => setLandmark(ev.target.value)}
               maxLength={100} placeholder="e.g. Opposite City Hospital" />
           </label>
-          <label>Pincode
+          <label>Pincode{spot ? ' (optional)' : ''}
             <input name="pincode" value={pincode} onChange={ev => setPincode(ev.target.value)} onBlur={blur('pincode')}
               inputMode="numeric" maxLength={7} autoComplete="postal-code" placeholder="e.g. 560038"
               aria-invalid={show('pincode') ? true : undefined}

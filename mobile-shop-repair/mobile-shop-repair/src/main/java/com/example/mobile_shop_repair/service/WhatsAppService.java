@@ -83,6 +83,21 @@ public class WhatsAppService {
 		}
 	}
 
+	/** The pickup address as one line. A pickup with only a saved location has no typed address. */
+	static String addressText(Appointment a) {
+		StringBuilder text = new StringBuilder();
+		if (a.pickupAddress() != null) {
+			text.append(a.pickupAddress());
+		}
+		if (a.pickupLandmark() != null) {
+			text.append(text.isEmpty() ? "" : ", ").append("near ").append(a.pickupLandmark());
+		}
+		if (a.pickupPincode() != null) {
+			text.append(text.isEmpty() ? "" : " - ").append(a.pickupPincode());
+		}
+		return text.isEmpty() ? "Shared location (see map link)" : text.toString();
+	}
+
 	/**
 	 * A Google Maps link to the pickup: the exact pin when the customer shared one, otherwise a search for
 	 * the typed address. A shop visit has nothing to link to ("-": WhatsApp rejects empty values).
@@ -108,10 +123,7 @@ public class WhatsAppService {
 			case "issue" -> a.issue();
 			case "service" -> a.isPickup() ? "Pickup" : "Shop visit";
 			// WhatsApp rejects empty template values, so a shop visit sends "-" instead of a blank address.
-			case "address" -> a.isPickup()
-					? a.pickupAddress() + (a.pickupLandmark() == null ? "" : ", near " + a.pickupLandmark())
-							+ " - " + a.pickupPincode()
-					: "-";
+			case "address" -> a.isPickup() ? addressText(a) : "-";
 			case "maplink" -> mapLink(a);
 			default -> throw new IllegalArgumentException("Unknown WhatsApp parameter '" + n
 					+ "'. Use name, date, time, id, device, issue, service, address or maplink");

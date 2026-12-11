@@ -144,16 +144,6 @@ public class AppointmentService {
 		if (!Appointment.PICKUP.equals(type)) {
 			throw new BadRequestException("serviceType must be VISIT or PICKUP");
 		}
-		String address = Validation.required(r.pickupAddress(), "pickup address", 300);
-		if (address.length() < 10) {
-			throw new BadRequestException("Please enter the full pickup address (house, street and area)");
-		}
-		String pincode = Validation.required(r.pickupPincode(), "pincode", 10).replaceAll("\\s", "");
-		if (!pincode.matches("[1-9][0-9]{5}")) {
-			throw new BadRequestException("Please enter a valid 6-digit pincode");
-		}
-		String landmark = Validation.optional(r.pickupLandmark(), "landmark", 100);
-
 		// The pin is optional, but when it is sent it must be a real position: both coordinates, in range.
 		BigDecimal lat = null;
 		BigDecimal lng = null;
@@ -177,6 +167,26 @@ public class AppointmentService {
 				accuracy = r.pickupAccuracyM();
 			}
 		}
+
+		// With a saved location the typed address is optional (the pickup person can navigate to the pin), but
+		// anything typed is still checked. Without one, the address and pincode are required.
+		boolean pinned = lat != null;
+		String address = pinned
+				? Validation.optional(r.pickupAddress(), "pickup address", 300)
+				: Validation.required(r.pickupAddress(), "pickup address", 300);
+		if (address != null && !pinned && address.length() < 10) {
+			throw new BadRequestException("Please enter the full pickup address (house, street and area)");
+		}
+		String pincode = pinned
+				? Validation.optional(r.pickupPincode(), "pincode", 10)
+				: Validation.required(r.pickupPincode(), "pincode", 10);
+		if (pincode != null) {
+			pincode = pincode.replaceAll("\\s", "");
+			if (!pincode.matches("[1-9][0-9]{5}")) {
+				throw new BadRequestException("Please enter a valid 6-digit pincode");
+			}
+		}
+		String landmark = Validation.optional(r.pickupLandmark(), "landmark", 100);
 		return new Delivery(type, address, landmark, pincode, lat, lng, accuracy);
 	}
 

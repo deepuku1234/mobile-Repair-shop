@@ -152,7 +152,9 @@ function BookFlow() {
         date, time: slot, otpToken,
         serviceType: delivery,
         ...(delivery === PICKUP ? {
-          pickupAddress: address.line, pickupLandmark: address.landmark || null, pickupPincode: address.pincode,
+          // Blank fields are sent as null: with a saved location the address and pincode may be left empty.
+          pickupAddress: address.line || null, pickupLandmark: address.landmark || null,
+          pickupPincode: address.pincode || null,
           // The exact spot from the phone, when the customer shared it (optional).
           ...(address.spot ? {
             pickupLat: Number(address.spot.lat.toFixed(6)),

@@ -21,10 +21,12 @@ export default function Confirmation({ booked, shop, info, onAnother }) {
   const when = `${longDate(booked.appointmentDate)} at ${time12(booked.slotTime)}`;
   const device = `${booked.deviceBrand} ${booked.deviceModel}`;
   const pickup = booked.serviceType === 'PICKUP';
-  const pickupPlace = pickup
+  // What the customer typed. It can be empty: with a saved location the address is optional.
+  const typedPlace = pickup
     ? [booked.pickupAddress, booked.pickupLandmark && `near ${booked.pickupLandmark}`, booked.pickupPincode]
       .filter(Boolean).join(', ')
     : '';
+  const pickupPlace = typedPlace || (pickup ? 'the location you shared' : '');
   // Directions only help when the customer is coming to the shop.
   const directions = pickup ? null : mapsHref(shop);
 
@@ -47,7 +49,7 @@ export default function Confirmation({ booked, shop, info, onAnother }) {
     downloadIcs(`repair-appointment-${booked.id}.ics`, buildIcs({
       id: booked.id,
       shopName: shop.name,
-      address: pickup ? pickupPlace : shop.address,
+      address: pickup ? (typedPlace || 'Shared location pin') : shop.address,
       date: booked.appointmentDate,
       time: booked.slotTime,
       minutes: info?.slotMinutes,
@@ -59,7 +61,7 @@ export default function Confirmation({ booked, shop, info, onAnother }) {
 
   const shareText = pickup
     ? `Phone pickup booked with ${shop.name}: ${when}. ${device}, ${booked.issue}. Booking number ${booked.id}.`
-      + ` Pickup from: ${pickupPlace}`
+      + ` Pickup from: ${typedPlace || 'my shared location'}`
     : `Phone repair booked at ${shop.name}: ${when}. ${device}, ${booked.issue}. Booking number ${booked.id}.`
       + (shop.address ? ` Address: ${shop.address}` : '');
 
