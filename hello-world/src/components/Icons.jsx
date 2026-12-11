@@ -62,6 +62,14 @@ export const ArrowRightIcon = props => (
   </svg>
 );
 
+export const LocateIcon = props => (
+  <svg {...base} {...props}>
+    <circle cx="12" cy="12" r="3" />
+    <circle cx="12" cy="12" r="8" />
+    <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+  </svg>
+);
+
 export const CheckIcon = props => (
   <svg {...base} {...props}>
     <path d="M20 6 9 17l-5-5" />

@@ -34,7 +34,7 @@ class WhatsAppTrackingTest extends AbstractDatabaseTest {
 	private Appointment appointmentFor(String tenDigitPhone) {
 		return new Appointment(1L, "Asha", tenDigitPhone, "Samsung", "Galaxy A35", "Screen Replacement",
 				LocalDate.now().plusDays(1), LocalTime.of(10, 30), "BOOKED", null, null, null,
-				Appointment.VISIT, null, null, null);
+				Appointment.VISIT, null, null, null, null, null, null);
 	}
 
 	/** The sending runs in the background, so wait for its record to appear. */

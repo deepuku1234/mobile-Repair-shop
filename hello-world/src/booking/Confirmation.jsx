@@ -89,7 +89,9 @@ export default function Confirmation({ booked, shop, info, onAnother }) {
         )}
         {pickup ? (
           <p><MapPinIcon width={16} height={16} aria-hidden="true" />
-            <span>Our pickup partner will collect it from:<br /><strong>{pickupPlace}</strong></span></p>
+            <span>Our pickup partner will collect it from:<br /><strong>{pickupPlace}</strong>
+              {booked.pickupLat != null && <><br /><span className="muted">Your exact location is saved for the pickup.</span></>}
+            </span></p>
         ) : (
           shop.address && <p><MapPinIcon width={16} height={16} aria-hidden="true" /> {shop.address}</p>
         )}

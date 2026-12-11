@@ -1,15 +1,32 @@
 import { useState } from 'react';
-import { CheckIcon } from '../components/Icons.jsx';
+import { CheckIcon, LocateIcon } from '../components/Icons.jsx';
 import { toWhatsAppNumber } from '../whatsapp.js';
 
 /** Indian pincode: 6 digits, not starting with 0. */
 const PINCODE = /^[1-9][0-9]{5}$/;
+
+/** A position worse than this (metres) is shown as approximate: a laptop or a phone indoors. */
+const ROUGH_METRES = 100;
+
+/** What to tell the customer when the browser could not give a position, by the browser's error code. */
+const LOCATION_ERRORS = {
+  1: 'Location is switched off for this site. You can allow it in your browser settings, or just type the address.',
+  2: 'We could not work out where you are. Please type the address.',
+  3: 'Finding your location took too long. Try again, or type the address.',
+};
+
+/** Opens a spot on Google Maps (free, no key needed). */
+const mapsLink = (lat, lng) => `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
 
 /**
  * Step 4: name and phone number, plus the pickup address when the shop is collecting the phone. Each
  * field is checked as the person leaves it and the problem is shown right under the field. The number is
  * where the WhatsApp confirmation goes, so it must be a real mobile number. A returning customer's
  * details (including their last pickup address) are filled in for them.
+ *
+ * For a pickup the customer can also tap "Use my current location": the exact spot from their phone is
+ * sent with the booking so the pickup person can open it on a map. It is optional and never replaces the
+ * typed address.
  */
 export default function DetailsStep({ initial, countryCode, whatsappOn, busy, pickup, onSubmit, onBack, onForget }) {
   const [name, setName] = useState(initial.name ?? '');
@@ -19,20 +36,44 @@ export default function DetailsStep({ initial, countryCode, whatsappOn, busy, pi
   const [pincode, setPincode] = useState(initial.address?.pincode ?? '');
   const [remember, setRemember] = useState(true);
   const [touched, setTouched] = useState({});
+  // The spot from the phone, { lat, lng, accuracy } or null. Not remembered for next time: it is for this pickup only.
+  const [spot, setSpot] = useState(null);
+  const [locating, setLocating] = useState(false);
+  const [locError, setLocError] = useState('');
 
   const returning = Boolean(initial.name || initial.phone);
   const whatsapp = toWhatsAppNumber(phone, countryCode);
-  const pin = pincode.replace(/\s/g, '');
+  const pinDigits = pincode.replace(/\s/g, '');
   const errors = {
     name: name.trim().length < 2 ? 'Please enter your name.' : '',
     phone: !phone.trim()
       ? 'Please enter your mobile number.'
       : !whatsapp ? 'That does not look like a mobile number. Check the digits.' : '',
     line: !pickup ? '' : line.trim().length < 10 ? 'Please enter the full address: house or flat, street and area.' : '',
-    pincode: !pickup ? '' : !pin ? 'Please enter the pincode.' : !PINCODE.test(pin) ? 'Please enter a 6-digit pincode.' : '',
+    pincode: !pickup ? '' : !pinDigits ? 'Please enter the pincode.' : !PINCODE.test(pinDigits) ? 'Please enter a 6-digit pincode.' : '',
   };
   const show = field => touched[field] && errors[field];
   const blur = field => () => setTouched(t => ({ ...t, [field]: true }));
+
+  function findMe() {
+    setLocError('');
+    if (!navigator.geolocation) {
+      setLocError('This browser cannot share your location. Please type the address.');
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        setSpot({ lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: Math.round(pos.coords.accuracy) });
+        setLocating(false);
+      },
+      err => {
+        setLocError(LOCATION_ERRORS[err.code] ?? LOCATION_ERRORS[2]);
+        setLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 },
+    );
+  }
 
   function submit(ev) {
     ev.preventDefault();
@@ -43,12 +84,13 @@ export default function DetailsStep({ initial, countryCode, whatsappOn, busy, pi
     if (first) { fields.namedItem(first).focus(); return; }
     onSubmit({
       name: name.trim(), phone: `+${whatsapp}`, remember,
-      address: pickup ? { line: line.trim(), landmark: landmark.trim(), pincode: pin } : null,
+      address: pickup ? { line: line.trim(), landmark: landmark.trim(), pincode: pinDigits, spot } : null,
     });
   }
 
   function clearAll() {
     setName(''); setPhone(''); setLine(''); setLandmark(''); setPincode('');
+    setSpot(null); setLocError('');
     setTouched({});
     onForget();
   }
@@ -90,6 +132,32 @@ export default function DetailsStep({ initial, countryCode, whatsappOn, busy, pi
       {pickup && (
         <fieldset className="plain address-fields">
           <legend>Pickup address</legend>
+
+          <div className="locate">
+            {spot ? (
+              <div className={`locate-saved${spot.accuracy > ROUGH_METRES ? ' rough' : ''}`} role="status">
+                <p>
+                  <CheckIcon width={16} height={16} /> <strong>Location saved</strong>
+                  {spot.accuracy > ROUGH_METRES
+                    ? ` (only about ${spot.accuracy} m accurate). Please check it on the map, or try again outdoors.`
+                    : ` (about ${spot.accuracy} m accurate)`}
+                </p>
+                <p className="locate-links">
+                  <a href={mapsLink(spot.lat, spot.lng)} target="_blank" rel="noopener noreferrer">Check on map</a>
+                  <button type="button" className="link-button" onClick={() => setSpot(null)}>Remove</button>
+                </p>
+              </div>
+            ) : (
+              <button type="button" className="secondary locate-button" onClick={findMe} disabled={locating}>
+                <LocateIcon /> {locating ? 'Finding your location…' : 'Use my current location'}
+              </button>
+            )}
+            {locError && <p className="field-error" role="alert">{locError}</p>}
+            <p className="field-hint">
+              Optional. It only helps our pickup partner find you. Please still type your address below.
+            </p>
+          </div>
+
           <label>House / flat, street and area
             <textarea name="line" rows={3} value={line} onChange={ev => setLine(ev.target.value)} onBlur={blur('line')}
               maxLength={300} autoComplete="street-address" placeholder="e.g. Flat 302, Sai Residency, MG Road, Indiranagar"

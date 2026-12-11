@@ -1,6 +1,7 @@
 package com.example.mobile_shop_repair.service;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -117,7 +118,8 @@ public class AppointmentService {
 			BigDecimal estimate = prices.findPrice(brand, model, issue).orElse(null);
 			id = appointments.insert(new Appointment(null, name, phone, brand, model, issue,
 					r.date(), time, "BOOKED", null, estimate, null,
-					delivery.type(), delivery.address(), delivery.landmark(), delivery.pincode()), phoneKey);
+					delivery.type(), delivery.address(), delivery.landmark(), delivery.pincode(),
+					delivery.lat(), delivery.lng(), delivery.accuracyM()), phoneKey);
 		}
 		catch (DuplicateKeyException e) {
 			throw new ConflictException("This phone number already has a booking at that time.");
@@ -125,15 +127,19 @@ public class AppointmentService {
 		return get(id);
 	}
 
-	/** How the phone reaches the shop, checked. The address fields are only kept for a pickup. */
-	private record Delivery(String type, String address, String landmark, String pincode) {
+	/** How the phone reaches the shop, checked. The address and pin are only kept for a pickup. */
+	private record Delivery(String type, String address, String landmark, String pincode,
+			BigDecimal lat, BigDecimal lng, Integer accuracyM) {
 	}
+
+	/** Longest distance error accepted for a pin, in metres (a rough network position can be kilometres off). */
+	private static final int MAX_PIN_ACCURACY_M = 1_000_000;
 
 	private static Delivery delivery(BookingRequest r) {
 		String type = r.serviceType() == null || r.serviceType().isBlank()
 				? Appointment.VISIT : r.serviceType().trim().toUpperCase(Locale.ROOT);
 		if (Appointment.VISIT.equals(type)) {
-			return new Delivery(type, null, null, null);
+			return new Delivery(type, null, null, null, null, null, null);
 		}
 		if (!Appointment.PICKUP.equals(type)) {
 			throw new BadRequestException("serviceType must be VISIT or PICKUP");
@@ -147,7 +153,31 @@ public class AppointmentService {
 			throw new BadRequestException("Please enter a valid 6-digit pincode");
 		}
 		String landmark = Validation.optional(r.pickupLandmark(), "landmark", 100);
-		return new Delivery(type, address, landmark, pincode);
+
+		// The pin is optional, but when it is sent it must be a real position: both coordinates, in range.
+		BigDecimal lat = null;
+		BigDecimal lng = null;
+		Integer accuracy = null;
+		if (r.pickupLat() != null || r.pickupLng() != null) {
+			if (r.pickupLat() == null || r.pickupLng() == null) {
+				throw new BadRequestException("The location needs both a latitude and a longitude");
+			}
+			lat = r.pickupLat().setScale(6, RoundingMode.HALF_UP);
+			lng = r.pickupLng().setScale(6, RoundingMode.HALF_UP);
+			boolean inRange = lat.abs().compareTo(BigDecimal.valueOf(90)) <= 0
+					&& lng.abs().compareTo(BigDecimal.valueOf(180)) <= 0;
+			// 0,0 is what a phone reports when it has no position at all.
+			if (!inRange || (lat.signum() == 0 && lng.signum() == 0)) {
+				throw new BadRequestException("That location is not valid. Please try again or type the address");
+			}
+			if (r.pickupAccuracyM() != null) {
+				if (r.pickupAccuracyM() < 0 || r.pickupAccuracyM() > MAX_PIN_ACCURACY_M) {
+					throw new BadRequestException("That location accuracy is not valid");
+				}
+				accuracy = r.pickupAccuracyM();
+			}
+		}
+		return new Delivery(type, address, landmark, pincode, lat, lng, accuracy);
 	}
 
 	/** Cancellation without a verification token (used while verification is off, and by tests). */

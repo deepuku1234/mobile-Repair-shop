@@ -153,10 +153,18 @@ function BookFlow() {
         serviceType: delivery,
         ...(delivery === PICKUP ? {
           pickupAddress: address.line, pickupLandmark: address.landmark || null, pickupPincode: address.pincode,
+          // The exact spot from the phone, when the customer shared it (optional).
+          ...(address.spot ? {
+            pickupLat: Number(address.spot.lat.toFixed(6)),
+            pickupLng: Number(address.spot.lng.toFixed(6)),
+            pickupAccuracyM: address.spot.accuracy,
+          } : {}),
         } : {}),
       }));
       // A remembered address is kept even when this booking is a shop visit, ready for next time.
-      const saved = { name, phone, address: delivery === PICKUP ? address : customer.address };
+      // The spot is not remembered: it belongs to this pickup only.
+      const rememberedAddress = address ? { line: address.line, landmark: address.landmark, pincode: address.pincode } : null;
+      const saved = { name, phone, address: delivery === PICKUP ? rememberedAddress : customer.address };
       if (remember) saveCustomer(saved); else forgetCustomer();
       setCustomer(remember ? saved : {});
       saveLastBooking({ id: a.id, phone });

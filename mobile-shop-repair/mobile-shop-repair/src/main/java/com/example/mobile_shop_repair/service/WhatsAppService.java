@@ -83,6 +83,21 @@ public class WhatsAppService {
 		}
 	}
 
+	/**
+	 * A Google Maps link to the pickup: the exact pin when the customer shared one, otherwise a search for
+	 * the typed address. A shop visit has nothing to link to ("-": WhatsApp rejects empty values).
+	 */
+	static String mapLink(Appointment a) {
+		if (!a.isPickup()) {
+			return "-";
+		}
+		String query = a.pickupLat() != null && a.pickupLng() != null
+				? a.pickupLat().toPlainString() + "," + a.pickupLng().toPlainString()
+				: java.net.URLEncoder.encode(a.pickupAddress() + " " + a.pickupPincode(),
+						java.nio.charset.StandardCharsets.UTF_8);
+		return "https://www.google.com/maps/search/?api=1&query=" + query;
+	}
+
 	private List<String> values(Appointment a, List<String> names) {
 		return names.stream().map(String::trim).filter(n -> !n.isEmpty()).map(n -> switch (n.toLowerCase(Locale.ROOT)) {
 			case "name" -> a.customerName();
@@ -97,8 +112,9 @@ public class WhatsAppService {
 					? a.pickupAddress() + (a.pickupLandmark() == null ? "" : ", near " + a.pickupLandmark())
 							+ " - " + a.pickupPincode()
 					: "-";
+			case "maplink" -> mapLink(a);
 			default -> throw new IllegalArgumentException("Unknown WhatsApp parameter '" + n
-					+ "'. Use name, date, time, id, device, issue, service or address");
+					+ "'. Use name, date, time, id, device, issue, service, address or maplink");
 		}).toList();
 	}
 

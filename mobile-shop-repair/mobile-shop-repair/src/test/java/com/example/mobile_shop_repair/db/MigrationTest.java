@@ -39,7 +39,7 @@ class MigrationTest {
 		var result = flyway(url).migrate();
 
 		assertThat(result.success).isTrue();
-		assertThat(result.migrationsExecuted).isEqualTo(6);
+		assertThat(result.migrationsExecuted).isEqualTo(7);
 		JdbcClient db = jdbc(url);
 		assertThat(db.sql("SELECT COUNT(*) FROM phone_model").query(Long.class).single()).isEqualTo(100);
 		assertThat(db.sql("SELECT COUNT(*) FROM repair_issue").query(Long.class).single()).isEqualTo(8);
@@ -64,7 +64,7 @@ class MigrationTest {
 		var result = flyway(url).migrate();
 
 		assertThat(result.success).isTrue();
-		assertThat(result.migrationsExecuted).as("V2 to V6 run; V1 is the baseline").isEqualTo(5);
+		assertThat(result.migrationsExecuted).as("V2 to V7 run; V1 is the baseline").isEqualTo(6);
 		JdbcClient db = jdbc(url);
 		assertThat(db.sql("SELECT name FROM customer").query(String.class).single()).isEqualTo("Existing Customer");
 		assertThat(db.sql("SELECT COUNT(*) FROM repair_price WHERE price = 1234").query(Long.class).single())

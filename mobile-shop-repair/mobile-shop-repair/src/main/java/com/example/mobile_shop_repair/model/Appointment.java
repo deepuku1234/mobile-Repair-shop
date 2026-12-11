@@ -24,7 +24,11 @@ public record Appointment(
 		/** Pickup only (null for a shop visit). */
 		String pickupAddress,
 		String pickupLandmark,
-		String pickupPincode) {
+		String pickupPincode,
+		/** Pickup only, optional: the exact spot from the customer's phone, and how close it said it was (metres). */
+		BigDecimal pickupLat,
+		BigDecimal pickupLng,
+		Integer pickupAccuracyM) {
 
 	public static final String VISIT = "VISIT";
 	public static final String PICKUP = "PICKUP";

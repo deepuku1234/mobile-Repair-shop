@@ -60,9 +60,24 @@ export default function Appointments({ me }) {
                       {a.pickupLandmark && <>, near {a.pickupLandmark}</>}
                       {' - '}{a.pickupPincode}
                     </span>
-                    <a className="small-link" target="_blank" rel="noopener noreferrer"
-                      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                        `${a.pickupAddress} ${a.pickupPincode}`)}`}>Open in Maps</a>
+                    {a.pickupLat != null ? (
+                      <>
+                        {/* The exact spot the customer shared: more reliable than searching the typed address. */}
+                        <a className="small-link" target="_blank" rel="noopener noreferrer"
+                          href={`https://www.google.com/maps/search/?api=1&query=${a.pickupLat},${a.pickupLng}`}>
+                          Open pin in Maps
+                        </a>
+                        {a.pickupAccuracyM != null && (
+                          <span className="pin-note">
+                            {a.pickupAccuracyM > 100 ? `rough pin, ±${a.pickupAccuracyM} m` : `±${a.pickupAccuracyM} m`}
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      <a className="small-link" target="_blank" rel="noopener noreferrer"
+                        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                          `${a.pickupAddress} ${a.pickupPincode}`)}`}>Open in Maps</a>
+                    )}
                   </>
                 ) : <span className="badge">Shop visit</span>}
               </td>
